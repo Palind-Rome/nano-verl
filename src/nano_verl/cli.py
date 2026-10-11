@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import uuid
 import zipfile
@@ -57,7 +58,11 @@ def export_run(run_dir: Path, destination: Path) -> None:
             if file.is_file() and not file.is_symlink():
                 archive.write(file, name)
         for manifest in sorted((run_dir / "checkpoints").glob("step_*/manifest.json")):
-            if not manifest.is_symlink() and not manifest.parent.is_symlink():
+            if (
+                re.fullmatch(r"step_\d{6,}", manifest.parent.name)
+                and not manifest.is_symlink()
+                and not manifest.parent.is_symlink()
+            ):
                 archive.write(manifest, str(manifest.relative_to(run_dir)))
 
 
