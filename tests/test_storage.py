@@ -53,3 +53,12 @@ def test_runs_share_a_single_active_lock(tmp_path):
     with one.lock(), pytest.raises(RuntimeError, match="active"):
         with two.lock():
             pass
+
+
+def test_existing_checkpoint_repairs_latest_pointer(tmp_path):
+    run = RunStore(tmp_path / "run-four")
+    metadata = {"config_hash": "abc", "cursor": 8}
+    run.save_checkpoint(Group(), 2, metadata)
+    (run.path / "checkpoints/latest.json").unlink()
+    run.save_checkpoint(Group(), 2, metadata)
+    assert run.load_checkpoint()["step"] == 2
