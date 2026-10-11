@@ -26,7 +26,7 @@ jobs:
       TRANSFORMERS_OFFLINE: '1'
       CUDA_VISIBLE_DEVICES: ''
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
