@@ -2,7 +2,7 @@
 
 ## Scope and workflow
 
-- Read `README.md` and `contribution.md` before changing this repository.
+- Read `README.md` and `CONTRIBUTING.md` before changing this repository.
 - Create every task branch from `dev`. Prefer `python3 scripts/branch.py start <type>/<name>`. For parallel worktrees explicitly use `git worktree add -b <type>/<name> <path> dev` after updating dev.
 - Topic branches merge **only into dev**. Only same-repository `dev` may merge into `main`. Do not directly commit to or push either long-lived branch after bootstrap.
 - Update a topic by rebasing onto dev; do not merge other branches into it. Never branch off another topic branch to start a new task.

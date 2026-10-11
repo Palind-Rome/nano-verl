@@ -80,7 +80,7 @@ uv run --no-sync nano-verl serve --root runs --port 8765
 
 ## 合作规范
 
-阅读 [contribution.md](contribution.md) 与 [AGENTS.md](AGENTS.md)。
+阅读 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [AGENTS.md](AGENTS.md)。
 
 ```text
 main                 稳定发布

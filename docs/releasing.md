@@ -37,6 +37,6 @@ CD 的交付物是可安装的 Python wheel/sdist，不自动连接服务器或�
 - CI 失败：在从 dev 新建的修复分支处理，按正常 PR 流程集成。不要直接向 main 修补。
 - 草稿附件或说明不正确：先保留问题证据，再删除错误草稿；已创建 tag 不覆盖或重用，修复后使用下一个版本。
 - 已发布版本存在缺陷：提交修复，经 dev → main 发布补丁版本；旧版本保留可追溯历史。应用可临时安装之前的已知版本，训练检查点是否兼容由检查点格式与文档决定。
-- Action 的 `Branch policy` 是 PR 检查，不是 push 防火墙。必须按 [协作规范](../contribution.md) 启用远端分支保护，确认私有仓库套餐支持；普通 CI 在 push 后失败不能撤销已经发生的推送。
+- Action 的 `Branch policy` 是 PR 检查，不是 push 防火墙。必须按 [协作规范](../CONTRIBUTING.md) 启用远端分支保护，确认私有仓库套餐支持；普通 CI 在 push 后失败不能撤销已经发生的推送。
 
 参考：[uv in GitHub Actions](https://docs.astral.sh/uv/guides/integration/github/)、[GITHUB_TOKEN 最小权限](https://docs.github.com/en/actions/tutorials/authenticate-with-github_token)、[GitHub 分支保护](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)。
