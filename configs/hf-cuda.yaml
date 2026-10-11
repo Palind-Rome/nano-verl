@@ -1,0 +1,22 @@
+# Prepare your model yourself, then replace this local path.
+model:
+  kind: hf
+  path: /absolute/path/to/model
+  local_files_only: true
+world_size: 2
+device: cuda
+steps: 100
+prompts_per_step: 4
+group_size: 4
+max_new_tokens: 64
+max_prompt_tokens: 256
+temperature: 1.0
+learning_rate: 0.000001
+clip_ratio: 0.2
+update_epochs: 1
+checkpoint_every: 10
+timeout_seconds: 600
+logging: swanlab
+swanlab_mode: offline
+max_minutes: 60
+balance: samples
