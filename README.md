@@ -23,11 +23,11 @@ CPU 与 CUDA 两个 extra 互斥。CUDA 版本需与运行机器驱动兼容，�
 以下命令由操作者主动执行。微型示例是随机初始化的因果 GRU，无需下载权重，执行真实采样与优化。其奖励可能全为零，它用于学习系统流程，不代表预训练语言模型或推理能力结果。
 
 ```bash
-uv run nano-verl validate --config configs/tiny-cpu.yaml
-uv run nano-verl train --config configs/tiny-cpu.yaml --output runs --run-id lesson-01
-uv run nano-verl status --run-dir runs/lesson-01
-uv run nano-verl resume --run-dir runs/lesson-01 --steps 20
-uv run nano-verl export --run-dir runs/lesson-01 --destination lesson-01.zip
+uv run --no-sync nano-verl validate --config configs/tiny-cpu.yaml
+uv run --no-sync nano-verl train --config configs/tiny-cpu.yaml --output runs --run-id lesson-01
+uv run --no-sync nano-verl status --run-dir runs/lesson-01
+uv run --no-sync nano-verl resume --run-dir runs/lesson-01 --steps 20
+uv run --no-sync nano-verl export --run-dir runs/lesson-01 --destination lesson-01.zip
 ```
 
 `resume --steps 20` 表示累计目标为 20 步，不是再增加 20 步。恢复时模型、优化器、各 rank 随机状态、数据位置以及算法配置必须匹配。已完成实验也可以从最后检查点继续到更大的目标步数。
@@ -35,7 +35,7 @@ uv run nano-verl export --run-dir runs/lesson-01 --destination lesson-01.zip
 停止任务可在另一终端运行：
 
 ```bash
-uv run nano-verl stop --run-dir runs/lesson-01
+uv run --no-sync nano-verl stop --run-dir runs/lesson-01
 ```
 
 停止发生于安全步骤边界。单次 worker 调用受 `timeout_seconds` 限制；进程退出或超时会停止整个 worker 组，从最后一个完整检查点恢复。
@@ -45,7 +45,7 @@ uv run nano-verl stop --run-dir runs/lesson-01
 把 `configs/hf-cuda.yaml` 中 `model.path` 改为你准备好的本地 Hugging Face 格式模型目录，然后主动运行训练。示例保留 `local_files_only: true`，不自动下载模型，也不允许执行模型仓库的远程自定义代码。基础模型和 tokenizer 必须支持标准 causal LM 接口。
 
 ```bash
-CUDA_VISIBLE_DEVICES=0,1 uv run nano-verl train --config configs/hf-cuda.yaml --output runs
+CUDA_VISIBLE_DEVICES=0,1 uv run --no-sync nano-verl train --config configs/hf-cuda.yaml --output runs
 ```
 
 Ray 为每个 worker 分配一张设备，worker 内使用可见设备 0。当前策略把一个 worker 组放在同一物理节点，控制器和各 worker 需能访问同一个运行目录。多节点、FSDP、vLLM、复杂重分片和异步采样不在这个实现的接口保证内。
@@ -53,7 +53,7 @@ Ray 为每个 worker 分配一张设备，worker 内使用可见设备 0。当�
 ## 本地控制台
 
 ```bash
-uv run nano-verl serve --root runs --port 8765
+uv run --no-sync nano-verl serve --root runs --port 8765
 ```
 
 打开 <http://127.0.0.1:8765>。四个视图分别提供实验列表、配置与校验、运行指标/样本轨迹、结果/检查点恢复。页面使用实际保存的实验记录，不注入演示曲线。控制台调用同一 CLI，并限制为本机单用户环境。

@@ -10,7 +10,9 @@ from pathlib import Path
 import pytest
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
-spec = importlib.util.spec_from_file_location("check_branch_policy", SCRIPTS / "check_branch_policy.py")
+spec = importlib.util.spec_from_file_location(
+    "check_branch_policy", SCRIPTS / "check_branch_policy.py"
+)
 assert spec and spec.loader
 policy = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(policy)
@@ -143,7 +145,9 @@ def test_branch_helper_starts_at_dev_not_current_topic(repo: Path) -> None:
     git(repo, "commit", "--allow-empty", "-m", "old work")
     result = subprocess.run(
         [sys.executable, str(SCRIPTS / "branch.py"), "start", "fix/new", "--offline"],
-        capture_output=True, text=True, check=False,
+        capture_output=True,
+        text=True,
+        check=False,
     )
     assert result.returncode == 0, result.stderr
     assert git(repo, "branch", "--show-current") == "fix/new"
@@ -155,7 +159,9 @@ def test_branch_helper_refuses_dirty_tree(repo: Path) -> None:
     (repo / "uncommitted.txt").write_text("keep this")
     result = subprocess.run(
         [sys.executable, str(SCRIPTS / "branch.py"), "start", "feat/new", "--offline"],
-        capture_output=True, text=True, check=False,
+        capture_output=True,
+        text=True,
+        check=False,
     )
     assert result.returncode == 1
     assert "not clean" in result.stderr

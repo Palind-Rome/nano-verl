@@ -69,9 +69,10 @@ def grpo_loss(
     active = mask.bool()
     if not torch.isfinite(advantages).all():
         raise ValueError("advantages must be finite")
-    if not torch.isfinite(log_probs[active]).all() or not torch.isfinite(
-        old_log_probs[active]
-    ).all():
+    if (
+        not torch.isfinite(log_probs[active]).all()
+        or not torch.isfinite(old_log_probs[active]).all()
+    ):
         raise ValueError("active log probabilities must be finite")
     # Select first: NaN or Inf in unused padding cannot contaminate the loss.
     ratios = (log_probs[active] - old_log_probs.detach()[active]).exp()

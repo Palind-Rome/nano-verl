@@ -10,6 +10,7 @@ class Group:
 
     def save(self, directory, step):
         from pathlib import Path
+
         names = []
         for rank in range(2):
             name = f"rank_{rank}.pt"
@@ -32,6 +33,7 @@ def test_no_pointer_when_rank_save_fails(tmp_path):
         def save(self, directory, step):
             super().save(directory, step)
             raise RuntimeError("rank exited")
+
     run = RunStore(tmp_path / "run-two")
     with pytest.raises(RuntimeError):
         run.save_checkpoint(Failing(), 2, {"config_hash": "x"})

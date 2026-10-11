@@ -59,14 +59,30 @@ def test_four_views_are_served_with_security_headers(console):
 def test_missing_token_cross_origin_and_rebinding_are_rejected(console):
     client, *_ = console
     assert client.post("/api/runs", json={}, headers={"X-Nano-Verl-Token": ""}).status_code == 403
-    assert client.post("/api/runs", json={}, headers={"Origin": "https://elsewhere.example"}).status_code == 403
+    assert (
+        client.post(
+            "/api/runs", json={}, headers={"Origin": "https://elsewhere.example"}
+        ).status_code
+        == 403
+    )
     assert client.get("/api/csrf", headers={"Host": "attacker.example"}).status_code == 403
-    assert client.post("/api/runs", json={}, headers={"Sec-Fetch-Site": "cross-site"}).status_code == 403
+    assert (
+        client.post("/api/runs", json={}, headers={"Sec-Fetch-Site": "cross-site"}).status_code
+        == 403
+    )
 
 
 def test_invalid_resource_requests_never_launch(console):
     client, _, calls, _ = console
-    for invalid in ({"world_size": 200}, {"steps": True}, {"group_size": 1}, {"max_minutes": 0}, {"mystery": 1}, {"device": []}, {"model": {"kind": []}}):
+    for invalid in (
+        {"world_size": 200},
+        {"steps": True},
+        {"group_size": 1},
+        {"max_minutes": 0},
+        {"mystery": 1},
+        {"device": []},
+        {"model": {"kind": []}},
+    ):
         assert client.post("/api/runs", json={"config": invalid}).status_code == 422
     assert calls == []
 
@@ -101,14 +117,25 @@ def test_record_views_ignore_incomplete_json_lines(console):
     path = save_run(root)
     records = [json.dumps({"step": step, "reward_mean": step / 10}) for step in range(3)]
     (path / "metrics.jsonl").write_text("\n".join(records) + '\n{"unfinished":', encoding="utf-8")
-    (path / "samples.jsonl").write_text(json.dumps({"response": "<script>alert(1)</script>"}) + "\n", encoding="utf-8")
+    (path / "samples.jsonl").write_text(
+        json.dumps({"response": "<script>alert(1)</script>"}) + "\n", encoding="utf-8"
+    )
     checkpoint = path / "checkpoints" / "step_000002"
     checkpoint.mkdir(parents=True)
     (checkpoint / "manifest.json").write_text('{"step": 2}', encoding="utf-8")
     assert len(client.get("/api/runs").json()["runs"]) == 1
-    assert [item["step"] for item in client.get("/api/runs/run-test/metrics?limit=2").json()["metrics"]] == [1, 2]
-    assert client.get("/api/runs/run-test/samples").json()["samples"][0]["response"].startswith("<script>")
-    assert client.get("/api/runs/run-test/checkpoints").json()["checkpoints"][0]["manifest"]["step"] == 2
+    assert [
+        item["step"] for item in client.get("/api/runs/run-test/metrics?limit=2").json()["metrics"]
+    ] == [1, 2]
+    assert (
+        client.get("/api/runs/run-test/samples")
+        .json()["samples"][0]["response"]
+        .startswith("<script>")
+    )
+    assert (
+        client.get("/api/runs/run-test/checkpoints").json()["checkpoints"][0]["manifest"]["step"]
+        == 2
+    )
 
 
 def test_traversal_and_symlink_runs_are_not_exposed(console, tmp_path):
@@ -150,4 +177,29 @@ def test_export_excludes_control_files_and_external_symlinks(console, tmp_path):
     response = client.get("/api/runs/run-test/export")
     assert response.status_code == 200
     with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
-        assert set(archive.namelist()) == {"run-test/config.json", "run-test/status.json"}
+        assert set(archive.namelist()) == {"config.json", "status.json"}
+
+
+def test_resume_launch_failure_is_persisted(console):
+    client, root, _, app = console
+    path = save_run(root)
+    checkpoint = path / "checkpoints" / "step_000002"
+    checkpoint.mkdir(parents=True)
+    (checkpoint / "manifest.json").write_text('{"step":2}')
+    assert client.post("/api/runs/run-test/resume", json={"steps": 4}).status_code == 200
+    app.state.processes["run-test"].returncode = 1
+    assert client.get("/api/runs/run-test").json()["status"]["state"] == "failed"
+    assert json.loads((path / "status.json").read_text())["state"] == "failed"
+
+
+def test_pending_checkpoint_and_weights_are_not_exported(console):
+    client, root, *_ = console
+    path = save_run(root)
+    pending = path / "checkpoints" / ".step_000003.pending"
+    pending.mkdir(parents=True)
+    (pending / "manifest.json").write_text('{"step":3}')
+    (pending / "rank_0.pt").write_bytes(b"not an exported artifact")
+    assert client.get("/api/runs/run-test/checkpoints").json()["checkpoints"] == []
+    response = client.get("/api/runs/run-test/export")
+    with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+        assert set(archive.namelist()) == {"config.json", "status.json"}
