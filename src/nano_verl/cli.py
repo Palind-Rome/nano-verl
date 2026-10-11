@@ -17,7 +17,9 @@ from nano_verl.storage import RUN_ID, RunStore
 def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(prog="nano-verl")
     commands = root.add_subparsers(dest="command", required=True)
-    validate = commands.add_parser("validate", help="validate configuration without loading a model")
+    validate = commands.add_parser(
+        "validate", help="validate configuration without loading a model"
+    )
     validate.add_argument("--config", required=True)
     train = commands.add_parser("train", help="start a synchronous Ray/DDP experiment")
     train.add_argument("--config", required=True)
@@ -25,7 +27,9 @@ def parser() -> argparse.ArgumentParser:
     train.add_argument("--run-id", default=None)
     resume = commands.add_parser("resume", help="resume the last committed checkpoint")
     resume.add_argument("--run-dir", required=True)
-    resume.add_argument("--steps", type=int, required=True, help="target total steps, not extra steps")
+    resume.add_argument(
+        "--steps", type=int, required=True, help="target total steps, not extra steps"
+    )
     for name in ("stop", "status"):
         command = commands.add_parser(name)
         command.add_argument("--run-dir", required=True)
@@ -59,6 +63,7 @@ def export_run(run_dir: Path, destination: Path) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
+    store = None
     try:
         if args.command == "validate":
             config = TrainConfig.load(args.config)
@@ -104,7 +109,18 @@ def main(argv: list[str] | None = None) -> int:
             uvicorn.run(create_app(Path(args.root)), host="127.0.0.1", port=args.port)
         return 0
     except (Exception, KeyboardInterrupt) as error:
-        print(json.dumps({"error": type(error).__name__, "message": str(error)}, ensure_ascii=False), file=sys.stderr)
+        # A rejected new launch must not remain queued after the CLI exits.
+        # Never overwrite an already-running experiment when its lock is busy.
+        if store is not None:
+            record = store.read_status()
+            if record.get("state") in {None, "queued"} and record.get("pid") in {None, os.getpid()}:
+                store.status(
+                    state="failed", phase="failed", error=f"{type(error).__name__}: {error}"
+                )
+        print(
+            json.dumps({"error": type(error).__name__, "message": str(error)}, ensure_ascii=False),
+            file=sys.stderr,
+        )
         return 130 if isinstance(error, KeyboardInterrupt) else 1
 
 

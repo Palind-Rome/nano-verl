@@ -15,7 +15,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-TOPIC = re.compile(r"(?:feat|fix|chore|docs|test|refactor|perf|build|ci|dependabot)/[a-z0-9][a-z0-9._/-]*\Z")
+TOPIC = re.compile(
+    r"(?:feat|fix|chore|docs|test|refactor|perf|build|ci|dependabot)/[a-z0-9][a-z0-9._/-]*\Z"
+)
 PROTECTED = {"main", "dev"}
 
 
@@ -94,10 +96,16 @@ def check_merge() -> None:
     if len(sources) != 1:
         raise PolicyError("Only a two-parent merge is allowed.")
     names = git(
-        "for-each-ref", "--format=%(refname)", "--points-at", sources[0],
-        "refs/heads/", "refs/remotes/origin/",
+        "for-each-ref",
+        "--format=%(refname)",
+        "--points-at",
+        sources[0],
+        "refs/heads/",
+        "refs/remotes/origin/",
     ).splitlines()
-    names = [name.removeprefix("refs/heads/").removeprefix("refs/remotes/origin/") for name in names]
+    names = [
+        name.removeprefix("refs/heads/").removeprefix("refs/remotes/origin/") for name in names
+    ]
     if target == "main" and "dev" in names:
         return
     if target == "dev" and any(topic_branch(name) for name in names):

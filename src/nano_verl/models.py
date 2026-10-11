@@ -93,7 +93,9 @@ def build_model(config: dict[str, Any]) -> nn.Module:
     try:
         from transformers import AutoConfig, AutoModelForCausalLM
     except ImportError as error:
-        raise ImportError("install nano-verl[hf] to use Hugging Face models") from error
+        raise ImportError(
+            "install the project dependencies with uv sync to use Hugging Face models"
+        ) from error
     kwargs = _hf_kwargs(model_config)
     hf_config = AutoConfig.from_pretrained(model_config["path"], **kwargs)
     # Dropout would make old/new log-probabilities differ even before any update.
@@ -101,9 +103,7 @@ def build_model(config: dict[str, Any]) -> nn.Module:
         if "dropout" in name or name.endswith("_pdrop"):
             if isinstance(getattr(hf_config, name), (int, float)):
                 setattr(hf_config, name, 0.0)
-    model = AutoModelForCausalLM.from_pretrained(
-        model_config["path"], config=hf_config, **kwargs
-    )
+    model = AutoModelForCausalLM.from_pretrained(model_config["path"], config=hf_config, **kwargs)
     for module in model.modules():
         if isinstance(module, nn.Dropout):
             module.p = 0.0
@@ -146,11 +146,11 @@ def build_tokenizer(config: dict[str, Any]) -> TinyTokenizer | _HFTokenizer:
     try:
         from transformers import AutoTokenizer
     except ImportError as error:
-        raise ImportError("install nano-verl[hf] to use Hugging Face models") from error
+        raise ImportError(
+            "install the project dependencies with uv sync to use Hugging Face models"
+        ) from error
     kwargs = _hf_kwargs(model_config)
-    return _HFTokenizer(
-        AutoTokenizer.from_pretrained(model_config["path"], **kwargs)
-    )
+    return _HFTokenizer(AutoTokenizer.from_pretrained(model_config["path"], **kwargs))
 
 
 def _check_temperature(temperature: float) -> None:

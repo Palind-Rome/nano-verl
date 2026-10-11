@@ -9,6 +9,7 @@ import os
 import re
 import shutil
 import time
+import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -18,7 +19,7 @@ RUN_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,79}$")
 
 def atomic_json(path: Path, value: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    temporary = path.with_name(f".{path.name}.{os.getpid()}.{uuid.uuid4().hex}.tmp")
     try:
         with temporary.open("w", encoding="utf-8") as stream:
             json.dump(value, stream, ensure_ascii=False, indent=2, allow_nan=False)
@@ -53,8 +54,11 @@ class RunStore:
         previous = self.read_status()
         now = datetime.now(UTC).isoformat()
         value = {
-            "run_id": self.run_id, "created_at": previous.get("created_at", now),
-            **previous, **updates, "updated_at": now,
+            "run_id": self.run_id,
+            "created_at": previous.get("created_at", now),
+            **previous,
+            **updates,
+            "updated_at": now,
         }
         atomic_json(self.path / "status.json", value)
         return value
@@ -81,7 +85,9 @@ class RunStore:
             try:
                 fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError as error:
-                raise RuntimeError("another training task is active in this runs directory") from error
+                raise RuntimeError(
+                    "another training task is active in this runs directory"
+                ) from error
             try:
                 yield
             finally:
@@ -113,8 +119,13 @@ class RunStore:
         staging = directory / f".step_{step:06d}.{os.getpid()}.pending"
         if final.exists():
             existing = self.load_checkpoint(final)
-            if existing["step"] != step or existing["config_hash"] != metadata["config_hash"]:
+            if (
+                existing["step"] != step
+                or existing["world_size"] != group.world_size
+                or any(existing.get(k) != v for k, v in metadata.items())
+            ):
                 raise ValueError("checkpoint collision")
+            atomic_json(directory / "latest.json", {"directory": final.name})
             return final
         staging.mkdir()
         try:
@@ -124,7 +135,13 @@ class RunStore:
             if sorted(names) != sorted(expected):
                 raise RuntimeError("checkpoint does not contain every rank")
             hashes = {name: file_hash(staging / name) for name in expected}
-            manifest = {"schema": 1, "step": step, "world_size": group.world_size, **metadata, "files": hashes}
+            manifest = {
+                "schema": 1,
+                "step": step,
+                "world_size": group.world_size,
+                **metadata,
+                "files": hashes,
+            }
             atomic_json(staging / "manifest.json", manifest)
             os.replace(staging, final)
             atomic_json(directory / "latest.json", {"directory": final.name})

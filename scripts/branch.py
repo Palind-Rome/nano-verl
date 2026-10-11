@@ -28,7 +28,9 @@ def start(name: str, *, offline: bool = False) -> str:
     git("switch", "dev")
     if has_origin:
         if not is_ancestor("dev", "origin/dev"):
-            raise PolicyError("Local dev is ahead or diverged. Do not discard it; resolve with a maintainer.")
+            raise PolicyError(
+                "Local dev is ahead or diverged. Do not discard it; resolve with a maintainer."
+            )
         git("merge", "--ff-only", "origin/dev")
     baseline = git("rev-parse", "dev")
     git("switch", "--create", name, "dev")
@@ -43,7 +45,9 @@ def main() -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     create = sub.add_parser("start", help="fetch dev and start a topic branch from it")
     create.add_argument("name")
-    create.add_argument("--offline", action="store_true", help="use cached origin/dev without fetching")
+    create.add_argument(
+        "--offline", action="store_true", help="use cached origin/dev without fetching"
+    )
     args = parser.parse_args()
     try:
         baseline = start(args.name, offline=args.offline)

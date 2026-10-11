@@ -7,7 +7,6 @@ import re
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-
 _NUMBER = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?"
 _FINAL_NUMBER = re.compile(
     rf"(?:####\s*|(?:final\s+)?answer\s*[:=]\s*)?({_NUMBER})\s*[.!]?", re.IGNORECASE

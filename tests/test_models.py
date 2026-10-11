@@ -31,9 +31,7 @@ def test_tiny_model_causality_and_trainable_log_probs():
     logits = model(ids, attention).logits
     torch.testing.assert_close(logits[0, :2], logits[1, :2])
     log_probs = response_log_probs(model, ids, attention, temperature=0.7)
-    expected = torch.log_softmax(logits[:, :-1] / 0.7, dim=-1).gather(
-        -1, ids[:, 1:, None]
-    )[..., 0]
+    expected = torch.log_softmax(logits[:, :-1] / 0.7, dim=-1).gather(-1, ids[:, 1:, None])[..., 0]
     torch.testing.assert_close(log_probs, expected)
     (-log_probs.mean()).backward()
     assert model.embedding.weight.grad is not None
