@@ -1,0 +1,12 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    # Keep bot branches inside the same naming/PR routing policy as humans.
+    commit-message:
+      prefix: 'ci'
+    labels: [dependencies]

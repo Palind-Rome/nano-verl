@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+python3 scripts/check_branch_policy.py merge
+exec uv run --no-sync pre-commit run --all-files --hook-stage pre-commit

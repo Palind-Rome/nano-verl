@@ -1,0 +1,22 @@
+minimum_pre_commit_version: '4.0.0'
+default_install_hook_types: [pre-commit]
+repos:
+  - repo: local
+    hooks:
+      - id: branch-policy
+        name: Enforce dev-first commit policy
+        entry: python3 scripts/check_branch_policy.py commit
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
+      - id: ruff-check
+        name: Ruff lint
+        entry: uv run --no-sync ruff check
+        language: system
+        types_or: [python, pyi]
+      - id: ruff-format
+        name: Ruff format check
+        entry: uv run --no-sync ruff format --check
+        language: system
+        types_or: [python, pyi]

@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+chmod +x .githooks/pre-commit .githooks/pre-merge-commit .githooks/pre-push
+git config --local core.hooksPath .githooks
+printf '%s\n' 'Installed commit, merge and push guards. Run uv sync --locked --group dev before committing.'
