@@ -1,0 +1,21 @@
+name: 缺陷报告
+description: 描述可复现的问题及预期行为
+title: '[Bug] '
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 现象与预期
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 最小复现步骤
+      description: 命令、脱敏配置、Python/依赖版本；不要上传私有数据或凭证。
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 相关日志或诊断

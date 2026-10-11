@@ -1,0 +1,6 @@
+# Replace or extend with team reviewers when collaborators are added.
+/.github/ @Palind-Rome
+/.githooks/ @Palind-Rome
+/AGENTS.md @Palind-Rome
+/contribution.md @Palind-Rome
+/scripts/ @Palind-Rome

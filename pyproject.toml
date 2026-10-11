@@ -1,0 +1,66 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "nano-verl-course"
+version = "0.1.0"
+description = "An inspectable synchronous distributed GRPO training framework"
+readme = "README.md"
+requires-python = ">=3.11,<3.13"
+license = "MIT"
+dependencies = [
+  "torch==2.6.0",
+  "ray>=2.40,<3",
+  "transformers>=4.45,<5",
+  "numpy>=1.26,<3",
+  "PyYAML>=6.0.2,<7",
+  "fastapi>=0.115,<1",
+  "uvicorn>=0.32,<1",
+  "safetensors>=0.4.5",
+]
+
+[project.optional-dependencies]
+cpu = ["torch==2.6.0"]
+cuda = ["torch==2.6.0"]
+swanlab = ["swanlab>=0.6,<1"]
+
+[project.scripts]
+nano-verl = "nano_verl.cli:main"
+
+[dependency-groups]
+dev = ["ruff>=0.11,<1", "pytest>=8.3,<10", "httpx>=0.28,<1", "build>=1.2", "pre-commit>=4,<5"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/nano_verl"]
+
+[tool.uv]
+conflicts = [[{ extra = "cpu" }, { extra = "cuda" }]]
+
+[tool.uv.sources]
+torch = [
+  { index = "pytorch-cpu", extra = "cpu" },
+  { index = "pytorch-cu124", extra = "cuda", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu124"
+url = "https://download.pytorch.org/whl/cu124"
+explicit = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["integration: numerical, model, or multi-process tests, run explicitly"]

@@ -1,0 +1,15 @@
+# Offline causal GRU, no model download. Actual optimization, not a simulated log.
+model:
+  kind: tiny
+  hidden_size: 32
+world_size: 2
+device: cpu
+steps: 10
+prompts_per_step: 4
+group_size: 4
+max_new_tokens: 8
+temperature: 1.0
+learning_rate: 0.001
+checkpoint_every: 5
+logging: local
+max_minutes: 10
