@@ -46,6 +46,8 @@ RecordStore 接受不可变样本/指标、Step 提交事件、Attempt 来源和
 返回 `{schema_version, snapshot_id, records, next_cursor, validity, missing_reason}`；分页固定 snapshot_id。
 导出绑定同一 snapshot_id，同时保留历史及其有效性。检查点权重不进默认归档。
 
+独立 RecordStore 的 schema 2 日志、SQLite 可重建索引、查询选择器和快照规则见 [#9 实现说明](../record-store.md)。旧 Trainer 尚未接入，记录层接口不能代替全组 ACK、真实检查点校验或资源清理确认。
+
 阶段事件包含 `{run_id, attempt_id, step_num, request_id, rank, process_id, local_seq, monotonic_ns, event, stage}`。
 event 为 stage_enter/stage_exit/fail；因果链接关联请求与响应，不直接比较不同进程单调时间的绝对值。
 耗时在同进程配对；缺口记录 dropped_count。trace 支持摘要和 --json，Web 返回同一语义。
