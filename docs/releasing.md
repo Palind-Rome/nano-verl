@@ -1,42 +1,45 @@
-# 发布与工作流
+# 交付与发布
 
-## 持续集成
+## 日常 CI
 
-`.github/workflows/ci.yml` 在 PR 和 `main`/`dev` push 时运行，默认权限为 `contents: read`。各任务有超时限制，相同 PR 的旧 CI 会被新提交取消。
+保留远端已经要求的 Branch policy、Quality (Python 3.11)、Quality (Python 3.12)、Build package 四个检查名。
+Branch policy 包含原分支路径/历史检查和新增实时 Issue/PR 元数据检查。独立 PR policy 提供同样的元数据反馈。
+质量作业运行静态/治理检查；纯 Markdown PR 可跳过 CPU 行为测试，其余路径默认执行。打包始终执行；CI 汇总检查所有必需作业实际成功。
+普通 CI 不启动训练、不下载模型、不使用 GPU。真实 CPU 集成通过手动工作流执行；影响训练和恢复的 PR 必须附同一 head 的运行证据。
 
-| Job | 内容 |
-| --- | --- |
-| Branch policy | PR 仅允许 `topic → dev`、同仓库 `dev → main`，并检查基线继承 |
-| Quality (Python 3.11 / 3.12) | 按锁文件安装 CPU 依赖，Ruff lint/format，Git 规则、配置和 Web API 的非训练测试 |
-| Build package | 构建 wheel/sdist，保存 GitHub artifact 14 天 |
+## 首次启用
 
-CI 中启用 Hugging Face/Transformers 离线模式，并隐藏 CUDA 设备；它不运行训练或访问私有计算服务器。缓存仅用于依赖，不缓存凭证与训练产物。
+治理 PR 由其他成员审查合入 dev，再通过独立的 dev → main PR 将工作流放入默认分支。
+Issues/workflow_run/手动入口仅在默认分支具备 YAML 后生效；启用前用本地 make agent-brief、make task-ready、make task-finish 执行相同逻辑。
+这是治理配置的启用，不表示产品达到期末验收。
+原有受保护分支不能由 Agent 直接推送、绕过批准或临时关闭规则。
 
-`.github/workflows/integration.yml` 仅支持手动 `workflow_dispatch`，在 GitHub 托管 CPU runner 执行 integration 测试。它不会由代码推送或 PR 自动启动。
+## 产品版本
 
-Actions 使用明确版本或完整 commit SHA，由 Dependabot 按月提出指向 `dev` 的更新 PR。保留最小权限，不使用 `pull_request_target` 执行 PR 提供的代码。
+1. 完成 [验收矩阵](requirements/traceability.md) 中 Must 证据。后续 Part III 发布后核对差异。
+2. 建工程 Issue，任务分支更新 pyproject.toml、uv.lock、安装/演示说明和证据索引，PR 合入 dev。
+3. 建发布 Issue；从同仓库 dev 向 main 创建 PR，使用相同任务元数据规则，另一成员审查并 merge commit。
+4. 维护者在 main 手动运行 Release package，输入与项目版本一致的新标签，例如 v0.1.0。
+5. 流程验证 main、标签未存在、版本匹配；对该提交执行完整普通 CI 和真实 CPU 集成。
+6. Delivery 下载同次运行的制品，校验 SHA256SUMS，创建绑定该提交的草稿 GitHub Release。
+7. 维护者检查制品、验收证据和安装结果后决定是否正式发布。流程不推 PyPI、不连接服务器。
 
-## 从 dev 发布
+不复用标签，不覆盖已有发布。每个制品含 build-manifest.json 的 source_commit，wheel 包含 CLI 和 Web 静态资源。
+发布失败保留日志，修复后重新评审；不以跳过检查来生成版本。
 
-1. 从 dev 创建维护分支，更新 `pyproject.toml` 版本与相关发布说明，PR 合入 dev。
-2. 创建 `dev → main` PR，检查 CI 与变更内容，使用 **merge commit** 合并；不得让功能分支直接进入 main。
-3. 在 Actions → **Release package** 中选择 `main`，手动填写与项目版本完全一致的 tag（例如 `v0.1.0`）。工作流不接受从功能分支发布，也不复用已有 tag。
-4. 构建任务重新检查静态规则、非训练测试并打包。仅之后的发布任务获得 `contents: write` 权限，它下载构建产物，创建指向本次 main commit 的 tag 和 **draft GitHub release**。
-5. 维护者在 Releases 页面核对版本、SHA、变更说明与附件，然后发布 draft。需要发布到 PyPI 时另行设计 trusted publishing；当前工作流没有 PyPI 凭证或上传步骤。
+## 本地打包
 
-用 CLI 触发示例（须已合并到 main）：
-
-```bash
-gh workflow run release.yml --ref main -f tag=v0.1.0
+```sh
+make build
+cd dist
+sha256sum --check SHA256SUMS
 ```
 
-CD 的交付物是可安装的 Python wheel/sdist，不自动连接服务器或启动训练。团队以后如果需要部署常驻控制台，应另写包含目标环境、鉴权、回退和审批方式的设计决策。
+构建目录若含其他版本会明确报错，先确认旧制品用途后另行归档。发布工作流使用全新 checkout。
+正式交付需从 wheel 建新环境验证安装/CLI/静态资源，并按演示脚本复现；当前包内容检查本身不代替安装验收。
 
-## 故障与修复
+## 权限与状态
 
-- CI 失败：在从 dev 新建的修复分支处理，按正常 PR 流程集成。不要直接向 main 修补。
-- 草稿附件或说明不正确：先保留问题证据，再删除错误草稿；已创建 tag 不覆盖或重用，修复后使用下一个版本。
-- 已发布版本存在缺陷：提交修复，经 dev → main 发布补丁版本；旧版本保留可追溯历史。应用可临时安装之前的已知版本，训练检查点是否兼容由检查点格式与文档决定。
-- Action 的 `Branch policy` 是 PR 检查，不是 push 防火墙。必须按 [协作规范](../contribution.md) 启用远端分支保护，确认私有仓库套餐支持；普通 CI 在 push 后失败不能撤销已经发生的推送。
-
-参考：[uv in GitHub Actions](https://docs.astral.sh/uv/guides/integration/github/)、[GITHUB_TOKEN 最小权限](https://docs.github.com/en/actions/tutorials/authenticate-with-github_token)、[GitHub 分支保护](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)。
+CI 只读，Issue coordination 仅写 Issue 元数据，Delivery 才有 contents 写权限。
+不需要模型服务密钥或 SSH 密钥。所有外部 Actions 固定完整 commit，由 Dependabot 每周提更新并走同样审查。
+远端保护实际状态及手动确认方法见 [协作流程](workflow.md)。没有完成真人审批的 PR 保持开放，不描述为已经生效。

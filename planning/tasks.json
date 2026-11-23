@@ -1,0 +1,643 @@
+[
+  {
+    "key": "roadmap",
+    "title": "[项目总表] 按作业二完成 nano-verl 期末项目",
+    "owner": "Palind-Rome",
+    "reviewer": "onnisama",
+    "areas": [
+      "core",
+      "verification"
+    ],
+    "milestone": "M0 协作与契约",
+    "deps": [],
+    "goal": "以已提交作业二和课堂反馈为基线，完成可运行、可解释、可恢复且有真实证据的单机双卡系统。Part III 尚未发布，不虚构课程要求或截止日期。",
+    "scope": [
+      "维护任务依赖、四人分工、基线与 AC 追溯；本 Issue 仅追踪，不用一个 PR 实现全部项目。",
+      "核心差异的可立即开工任务优先由 @Palind-Rome 承担；其余成员按模块和审查职责并行。"
+    ],
+    "accept": [
+      "所有 Must FR/BR/AC 与 D-01/03/04/05 有实现和证据；Should 单独列出结果或延期理由。",
+      "完成真实双 GPU 训练、数值一致性、F01–F08、Web/CLI 追踪、恢复、导出与用户/性能验收。",
+      "有锁定代码版本、可复现安装说明、演示脚本和校验和制品，课程 Part III 发布后另做差异核对。"
+    ],
+    "tests": "逐项检查 docs/requirements/traceability.md 与子任务证据；不得将规划状态写成已实现。",
+    "refs": "作业二全文；SRS FR01–20、BR01–10、AC01–22",
+    "priority": "p0",
+    "kind": "task"
+  },
+  {
+    "key": "governance",
+    "title": "ci: 建立作业二基线的 Agent 与四人协作流程",
+    "owner": "Palind-Rome",
+    "reviewer": "onnisama",
+    "areas": [
+      "automation"
+    ],
+    "milestone": "M0 协作与契约",
+    "deps": [],
+    "goal": "将 cloudlet 的任务、handoff、审查和分层 CI/CD 机制适配到 nano-verl，交付可执行工作流与任务清单。",
+    "scope": [
+      "AGENTS/CONTRIBUTING、.githooks、.github、scripts、治理测试、基线/契约/追溯/分工文档。",
+      "保留 topic → dev → main 与实际分支保护；不在本任务改写训练核心或运行 GPU 实验。",
+      "标准化 CONTRIBUTING 正文；包含旧 PR #4 的目标，后续由维护者处理重复 PR。"
+    ],
+    "accept": [
+      "cloudlet 指定文件和依赖脚本有逐项调研记录、固定来源 commit 与明确适配理由。",
+      "make check 通过；真实 Issue brief/PR 检查可执行；GitHub CI 在本 PR 成功。",
+      "所有任务已创建并有账号负责人、审查者、依赖、具体测试、优先级和真实准备状态。",
+      "默认分支启用步骤与尚需人工审批事项明确；不声称未合并工作流已生效。"
+    ],
+    "tests": "make check；python3 scripts/collaboration.py brief <本任务>；PR 的必需检查。",
+    "refs": "cloudlet AGENTS/CONTRIBUTING/.githooks/.github；作业二 §1–11",
+    "priority": "p0",
+    "kind": "task"
+  },
+  {
+    "key": "activate",
+    "title": "chore: 审查并启用默认分支协作工作流",
+    "owner": "onnisama",
+    "reviewer": "wendaining",
+    "areas": [
+      "automation",
+      "delivery"
+    ],
+    "milestone": "M0 协作与契约",
+    "deps": [
+      "governance"
+    ],
+    "goal": "让已审查治理文件进入默认分支 main，使 Issues 事件与手动 handoff 真正可用。",
+    "scope": [
+      "治理 PR 合入 dev 后，建立唯一 dev → main PR，负责人设为 @onnisama，关联本 Issue。",
+      "不绕过管理员同样适用的保护；不改默认分支，不删除 dev，不在发布步骤运行 GPU。",
+      "核对旧 PR #1–4：固定 Action 升级及 CONTRIBUTING 目标已被治理 PR 覆盖的，附合并链接再关闭重复项；有独立改动则保留。"
+    ],
+    "accept": [
+      "另一成员审批，四个必需检查成功，merge commit 合入 main。",
+      "Actions 可见 Agent handoff、Issue coordination、Release package；对一个 ready Issue 成功生成 brief。",
+      "新建临时真实 Issue 验证互斥标签与关闭清理后关闭测试 Issue；保留运行链接。",
+      "读取 main/dev 实际保护并记录；Issue 元数据权限不能执行 PR 代码；本任务完成状态正确。"
+    ],
+    "tests": "make task-finish PR=<治理PR>；gh pr create --base main --head dev --body-file <正文>；make agent-brief ISSUE=<ready任务>。",
+    "refs": "docs/development.md；docs/workflow.md",
+    "priority": "p0",
+    "kind": "task"
+  },
+  {
+    "key": "tokens",
+    "title": "fix(core): 引入 Run/Attempt/Step 令牌及全组版本确认",
+    "owner": "Palind-Rome",
+    "reviewer": "Aphrody-Dy",
+    "areas": [
+      "core"
+    ],
+    "milestone": "M1 核心设计对齐",
+    "deps": [],
+    "goal": "旧 Worker 仅检查整数 policy_version，缺少 Attempt、request_id 和不同 Rank 的确认边界。先提供可复用协议，控制器接入在后续任务完成。",
+    "scope": [
+      "新增 src/nano_verl/protocol.py（或等价独立模块），实现 RequestToken、UpdateAck 与提交状态机。",
+      "先交付可独立调用的令牌校验与提交协议，准备 Worker 入口校验函数；不单独破坏现有 Trainer/Worker 调用签名。真实调用链由 #15 统一接入。",
+      "拒绝旧 Attempt、错 Step、错采样版本、未知 Rank；重复更新请求不得再次执行 optimizer.step。"
+    ],
+    "accept": [
+      "同 Run/Attempt/Step 的全部 W 个唯一成功 Rank 才产生候选提交；记录提交确认前不能发下一次采样。",
+      "乱序/重复 ACK 不多计，旧 Attempt 只记诊断；失败、缺失、超时和冲突均不能推进版本。",
+      "请求重复时明确拒绝或返回已记录结果，但绝不二次更新；不启用 Ray 自动重启/方法重试。",
+      "覆盖作业二 36 种消息顺序，以及 W=1、未知 Rank、错误请求、提交落盘失败；真实 Worker 接入的未验证范围写清。"
+    ],
+    "tests": "新增 tests/test_protocol.py：uv run --no-sync pytest tests/test_protocol.py -q；make check。Worker 行为接入后需真实 CPU 集成。",
+    "refs": "§2–4；D-03；BR02/04/06/09",
+    "priority": "p0",
+    "kind": "bug"
+  },
+  {
+    "key": "history",
+    "title": "fix(storage): 保留 Attempt 历史并重建当前有效轨迹",
+    "owner": "Palind-Rome",
+    "reviewer": "onnisama",
+    "areas": [
+      "storage"
+    ],
+    "milestone": "M1 核心设计对齐",
+    "deps": [],
+    "goal": "RunStore.trim_after 会删除恢复点后的样本和指标，与 FR17/BR09 和作业二相反；需要追加式历史和可重建的当前索引。",
+    "scope": [
+      "先以独立 record_store.py（或等价模块）实现 schema 2 的 Attempt 元数据、复合键记录、恢复来源和提交事件；保留旧 RunStore 接口可运行，#15 统一切换。",
+      "新增当前/指定 Attempt 的分页查询基础；不在本任务修改 Web 或 trainer 的全流程。",
+      "为新组件新增“保留历史”的回归测试；#15切换时替换旧裁剪断言。定义旧 schema 只读导入或明确拒绝写入策略，不能静默丢数据。"
+    ],
+    "accept": [
+      "A0 已完成6、C5恢复生成A1/6时，A0/6及失败事件仍存在；默认有效索引只包含当前轨迹一次。",
+      "未提交 Step/不完整行不能伪装成已提交；查询返回缺失原因；索引可从日志重建。",
+      "同一步新旧记录不会覆盖；分页与导出可使用固定索引截点。",
+      "真实临时文件验证中断、重新打开、索引丢失重建、两 Attempt 同步号；旧记录字节未被删除。"
+    ],
+    "tests": "新增 tests/test_record_store.py；更新 tests/test_storage.py；uv run --no-sync pytest tests/test_record_store.py tests/test_storage.py -q；make check。",
+    "refs": "§2/3/6/9；D-01/04；FR17；BR09；AC09/17",
+    "priority": "p0",
+    "kind": "bug"
+  },
+  {
+    "key": "supervisor",
+    "title": "feat(core): 建立独立 Supervisor 与资源清理确认",
+    "owner": "Palind-Rome",
+    "reviewer": "onnisama",
+    "areas": [
+      "core"
+    ],
+    "milestone": "M1 核心设计对齐",
+    "deps": [],
+    "goal": "旧版只在 Controller finally 中 kill Actor，主控退出时无独立监督；部分创建失败还可能丢失已创建 Actor 的句柄。",
+    "scope": [
+      "新增 supervisor.py 与资源登记契约：Attempt/Actor ID、PID及创建身份、placement group、主控心跳。",
+      "逐个登记已创建资源，清理不依赖主控继续运行；用真实子进程测试监督核心。",
+      "先提供启动/心跳/清理接口和失败状态，完整 trainer/CLI 接入由 controller 任务承担。"
+    ],
+    "accept": [
+      "主控死亡仍检测并记录失败；故障10秒内检测，再2秒内请求终止，5秒后升级，30秒内给出明确清理结果。",
+      "仅操作本 Attempt 且归属校验通过的资源；外部/无法确认的 PID、Actor 或共享 Ray 服务不受影响。",
+      "cleanup_status=pending/failed 时保留占用标记，不能释放后假装可恢复；原始清理错误可见。",
+      "真实进程验证心跳丢失、PID身份不符、重复终止、无法确认退出；不调用全局 ray stop 或广泛 pkill。"
+    ],
+    "tests": "新增 tests/test_supervisor.py，使用真实受控子进程/临时目录；make check。实际 Ray 部分在 F01/F06 集成验证。",
+    "refs": "§1/5/7；D-04；FR15/16；BR10；AC13/15/19",
+    "priority": "p0",
+    "kind": "feature"
+  },
+  {
+    "key": "groups",
+    "title": "fix(algorithm): 校验完整逻辑组与全局 Token 归一化",
+    "owner": "Aphrody-Dy",
+    "reviewer": "Palind-Rome",
+    "areas": [
+      "algorithm"
+    ],
+    "milestone": "M1 核心设计对齐",
+    "deps": [],
+    "goal": "旧 merge_rollouts 只检查 sample_id 不重复，不能证明每个 Prompt 收齐 G 个回答；现有 group_advantages 也不验证预期组数量。",
+    "scope": [
+      "algorithms.py 增加独立完整组校验/评分契约与确定性测试；trainer 接入留给 controller 任务，避免文件冲突。",
+      "验证 Run/Attempt/Step/版本一致、每个预期组G个唯一样本、原始Token与mask/old_logprob长度。",
+      "保留总体标准差、epsilon=1e-8、global token loss；不改变已提交的无KL首版目标。"
+    ],
+    "accept": [
+      "P=2,G=3,W=2 可跨Rank组成完整组；P=3,G=3,W=2在入口拒绝。",
+      "缺组、少回答、重复、跨Attempt或版本冲突在评分前拒绝；打乱顺序优势不变。",
+      "奖励[1,1,0,0]得均值/标准差0.5和约±1；全等为零，无NaN。",
+      "不等长2/6 Token参考2.5、错误局部均值2.0；全局零拒绝，本地零仍保持可导零损失。"
+    ],
+    "tests": "扩展 tests/test_algorithms.py 和新增 tests/test_group_contract.py；make check。使用纯CPU固定张量，不下载模型。",
+    "refs": "§2/4/8；BR01/02/03/08；AC04/10/20/21",
+    "priority": "p1",
+    "kind": "bug"
+  },
+  {
+    "key": "tracing",
+    "title": "feat(algorithm): 持久化 Token 级采样与更新追踪数据",
+    "owner": "Aphrody-Dy",
+    "reviewer": "wendaining",
+    "areas": [
+      "algorithm"
+    ],
+    "milestone": "M1 核心设计对齐",
+    "deps": [
+      "tokens"
+    ],
+    "goal": "旧版 tensor 中有mask/old_logprob，但保存的样本主要是文本、奖励和Rank，无法支持作业二样本解释。",
+    "scope": [
+      "为 workers.py/models.py 提供独立可测的序列化器：原始Token、对齐mask、old_logprob、组统计、有效Token计数和两个Rank；保持旧调用链可运行，#15 接入真实令牌与新记录存储。",
+      "以请求令牌关联记录；保留版本，禁止解码后重新编码替代真实采样Token。",
+      "定义采集失败记录和大小预算；只读接口按契约消费，UI不自行重算训练值。"
+    ],
+    "accept": [
+      "每条已保存样本可还原真实掩码、旧概率、组均值/标准差、优势和W/M；字段缺失明确报告。",
+      "prompt/padding不参与损失，EOS计入；概率温度一致，浮点值有效。",
+      "样本跨Rank重新分配后身份不变；包含相同step不同Attempt的回归用例。",
+      "详细数据不阻塞默认分页，敏感数据/导出边界有记录；运行证据区分合成与模型采样。"
+    ],
+    "tests": "扩展 tests/test_models.py 与 trace序列化测试；make check；受影响模型路径需 make integration。",
+    "refs": "§2/3/6；D-01；FR06/18；AC06/21",
+    "priority": "p1",
+    "kind": "feature"
+  },
+  {
+    "key": "plugins",
+    "title": "feat(algorithm): 提供奖励与分配接口及派生配置规则",
+    "owner": "Aphrody-Dy",
+    "reviewer": "Palind-Rome",
+    "areas": [
+      "algorithm"
+    ],
+    "milestone": "M1 核心设计对齐",
+    "deps": [
+      "groups"
+    ],
+    "goal": "落实 FR13/14 的单因素实验接口，避免用 resume 修改算法或奖励规则。",
+    "scope": [
+      "data.py/algorithms.py/config.py：纯函数 reward/assign 接口和注册的本地实现；不接受模型生成代码或任意Shell。",
+      "derive 配置服务保留 baseline_run_id、变更说明、代码/配置摘要，新Run独立；CLI/Web绑定由 U04 完成。"
+    ],
+    "accept": [
+      "替换一项奖励规则可得到新Run配置，基线字节不变；配置变更明确记录。",
+      "resume只允许运行控制项，奖励/模型/分词器/数据/world_size/代码不一致拒绝。",
+      "assign每个样本唯一更新Rank且数量符合约束；无静默丢样本。",
+      "字段差异可输出；多因素提示作为Should明确实现状态。"
+    ],
+    "tests": "tests/test_config.py/test_data.py 与新增 tests/test_derivation.py；make check。",
+    "refs": "§9；BR05/07/08；FR13/14/19；AC12/18/22",
+    "priority": "p1",
+    "kind": "feature"
+  },
+  {
+    "key": "checkpoints",
+    "title": "fix(storage): 实现清单发布、完整性扫描与恢复预检",
+    "owner": "Palind-Rome",
+    "reviewer": "onnisama",
+    "areas": [
+      "storage"
+    ],
+    "milestone": "M1 核心设计对齐",
+    "deps": [
+      "history"
+    ],
+    "goal": "旧实现依赖latest指针、按step复用目录且没有目录fsync；需符合唯一检查点、发布清单及UC10语义。",
+    "scope": [
+      "先在独立 checkpoint_store.py 实现 CheckpointStore.publish/open/discover，唯一checkpoint_id绑定source Attempt/Step/version；#15再统一切换Trainer，保持旧调用链可运行。",
+      "完整Rank状态、模型/优化器/RNG/游标、配置/代码/模型/分词器/数据摘要；数据与清单及父目录同步。",
+      "扫描已发布有效检查点；latest仅缓存；提供可复用preflight结果，锁内必须再校验。"
+    ],
+    "accept": [
+      "清单未发布或分片不完整/损坏均不可恢复；最近有效C5不被半成品C6覆盖。",
+      "数据flush/fsync→校验→临时清单fsync→同卷更名→目录及新目录父项fsync后才确认成功。",
+      "latest缺失或过期能扫描重建；同step不同Attempt检查点无碰撞；发布后损坏重新校验拒绝。",
+      "world_size、代码、数据、分词器、优化器等不匹配逐项报告；目标步数不大于恢复点拒绝。"
+    ],
+    "tests": "真实临时目录与受控写入失败：tests/test_checkpoint_store.py；make check；不将进程中断等同断电持久性证据。",
+    "refs": "§5/7/8；D-04；BR04/05；AC08/14/18",
+    "priority": "p0",
+    "kind": "bug"
+  },
+  {
+    "key": "controller",
+    "title": "fix(core): 接入同步提交、停止确认与用户确认恢复流程",
+    "owner": "Palind-Rome",
+    "reviewer": "Aphrody-Dy",
+    "areas": [
+      "core"
+    ],
+    "milestone": "M2 集成与故障",
+    "deps": [
+      "tokens",
+      "history",
+      "supervisor",
+      "groups",
+      "tracing",
+      "checkpoints"
+    ],
+    "goal": "将独立组件接入现有trainer/CLI，完成作业二要求的端到端状态机。",
+    "scope": [
+      "trainer.py/cli.py/workers.py：RunController、异步启动返回Run/Attempt、锁内复核、WorkerGroup并发派发、全组ACK与记录提交。",
+      "统一Stopped/Completed/Failed与cleanup_status，Stop及时确认但只在安全步边界保存清理。",
+      "恢复先显示预检与重做范围，再由用户显式确认，重建全组并生成新Attempt；不自动续跑。"
+    ],
+    "accept": [
+      "仅全组ACK且Step记录持久化成功后允许下一步；落盘失败终止Attempt。",
+      "Stop在2秒内确认Stopping，重复请求幂等；超时分init/phase/save 120/300/120秒。",
+      "A0完成6在7失败，从C5确认恢复到A1/6，历史保留；无有效检查点只能新实验。",
+      "主控退出由Supervisor接管；清理pending/failed不允许启动，所有终态在清理结果后确定。",
+      "真实Ray CPU完成训练→停止→检查→恢复，明确该证据不是GPU验收。"
+    ],
+    "tests": "扩展 tests/test_distributed.py 和新增 tests/test_lifecycle.py；make check + make integration。",
+    "refs": "§1–5/9；D-03/04；FR03–10/15–17；AC03/05/07/09/15/17/19",
+    "priority": "p0",
+    "kind": "bug"
+  },
+  {
+    "key": "numerics",
+    "title": "test(algorithm): 完成单双 Rank 数值验收与双卡证据",
+    "owner": "Aphrody-Dy",
+    "reviewer": "onnisama",
+    "areas": [
+      "algorithm",
+      "verification"
+    ],
+    "milestone": "M2 集成与故障",
+    "deps": [
+      "controller"
+    ],
+    "goal": "为AC03/04提供真实双GPU/NCCL证据，不能沿用纯算术或CPU结果充数。",
+    "scope": [
+      "在已有CPU固定批次测试上补逐元素梯度/参数检查、优化器状态、变长/本地零mask和重复种子。",
+      "准备独立GPU验收入口与配置；执行前向用户申请允许服务器、GPU数量、时长和数据路径。"
+    ],
+    "accept": [
+      "同FP32初始模型和优化器、固定生成batch、dropout关闭，loss/逐元素梯度/参数满足1e-5+1e-4*abs(reference)。",
+      "至少两张GPU完成10步更新，记录Rank设备、DDP、采样版本和全组提交。",
+      "保存commit/lockfile/model/data/seed/命令与容差最大误差；失败不改阈值掩盖。",
+      "无GPU授权时报告blocked，不能声明AC03/04实机通过；NJU-A100禁止使用。"
+    ],
+    "tests": "make integration；经授权后执行该任务新增GPU测试命令，明确标记gpu，默认CI不得调度。",
+    "refs": "§10；NFR-C02；AC03/04",
+    "priority": "p1",
+    "kind": "feature"
+  },
+  {
+    "key": "ui-contract",
+    "title": "feat(interface): 按作业二建立样本与恢复视图契约",
+    "owner": "wendaining",
+    "reviewer": "Aphrody-Dy",
+    "areas": [
+      "interface"
+    ],
+    "milestone": "M1 核心设计对齐",
+    "deps": [],
+    "goal": "旧四视图不足以表达Attempt、回滚历史、缺口和恢复确认，先使交互与字段可评审。",
+    "scope": [
+      "docs/console.md、static视图组件与开发/测试专用记录fixture，采用contracts.md固定字段。",
+      "展示组回答、选中样本Token/mask/old_logprob、两个Rank、版本来源、完成/可恢复步数、cleanup状态。",
+      "fixture明确标记设计用例，生产页只读取真实API，不将fixture当训练结果；查询服务接入由后续任务完成。"
+    ],
+    "accept": [
+      "R1/A1/6/G2/S3样例与作业二一致，展示奖励0和约-1优势及W/M。",
+      "恢复页明确选择C5、重做起点6、预检、确认四个动作；资源未清理/预检失败禁用。",
+      "记录缺失与连接中断区分，保留最后更新时间；历史Attempt可辨认。",
+      "提供可审查截图与字段对照，注明尚未接入部分；中文说明无个人汉语姓名。"
+    ],
+    "tests": "make check；新增视图契约检查；真实浏览器验收在U02/U03/Q04接入后执行。",
+    "refs": "§6；D-01/02/04；FR06/17/18/20；AC06/16/21",
+    "priority": "p1",
+    "kind": "feature"
+  },
+  {
+    "key": "query",
+    "title": "feat(interface): 实现 Web 与 CLI 共用的只读 trace 查询",
+    "owner": "wendaining",
+    "reviewer": "onnisama",
+    "areas": [
+      "interface"
+    ],
+    "milestone": "M2 集成与故障",
+    "deps": [
+      "history"
+    ],
+    "goal": "提供基于已提交记录的统一查询层，避免Web扫描全部日志或直接询问训练Worker。",
+    "scope": [
+      "新增query服务；CLI trace与Web只读接口共用过滤、分页和字段序列化。",
+      "Run/Attempt/Step/group/sample查询，默认当前有效轨迹与显式历史查询，固定索引截点。"
+    ],
+    "accept": [
+      "CLI --json与Web对同一样本字段一致；接口关闭训练进程后仍可查询。",
+      "返回完整性/缺失原因和历史有效性；未知身份正确报错，不把缺失值默认为0。",
+      "分页索引可重建，路径穿越/符号链接和越界参数拒绝。",
+      "真实文件和真实HTTP调用验证，不用伪造训练进程证明独立查询。"
+    ],
+    "tests": "新增 tests/test_query.py/test_trace_cli.py；make check；以临时已记录fixture验证真实HTTP路由。",
+    "refs": "§1/2/6；D-01；FR06/12/17；AC06/17",
+    "priority": "p1",
+    "kind": "feature"
+  },
+  {
+    "key": "trace-ui",
+    "title": "feat(interface): 接入真实样本追踪与阶段事件回放",
+    "owner": "wendaining",
+    "reviewer": "Aphrody-Dy",
+    "areas": [
+      "interface"
+    ],
+    "milestone": "M2 集成与故障",
+    "deps": [
+      "ui-contract",
+      "query",
+      "tracing",
+      "controller"
+    ],
+    "goal": "将老师提出的过程观察落实为真实样本与因果阶段事件，而不仅是loss曲线。",
+    "scope": [
+      "static/app.js、Web/CLI事件查询：stage_enter/exit/fail、request_id、Rank、本进程序号和单调耗时。",
+      "组全貌→单样本→Token与mask→采样/更新Rank；按因果关联展示阶段。",
+      "事件缓冲限制与丢失计数，FR06必需字段必须持久化或明确失败；详细回放为D-02 Should。"
+    ],
+    "accept": [
+      "真实训练样本可从阶段事件定位，Web/CLI一致；不可把跨进程单调时钟直接相减排序。",
+      "断连接口不停止训练，页面显示连接中断与最近更新时间；重连按已记录事件恢复。",
+      "历史Attempt/回滚状态可见；事件缺口计数可见。",
+      "截图、真实浏览器操作与同样本CLI JSON可核对；Should未完成明确标注。"
+    ],
+    "tests": "make check；真实HTTP和浏览器追踪/断连流程；保存同一Run/Attempt的证据。",
+    "refs": "§6；D-01/02；FR05/06/18/20；AC06/16/21",
+    "priority": "p1",
+    "kind": "feature"
+  },
+  {
+    "key": "recovery-ui",
+    "title": "feat(interface): 完成启动停止与恢复确认交互",
+    "owner": "wendaining",
+    "reviewer": "onnisama",
+    "areas": [
+      "interface"
+    ],
+    "milestone": "M2 集成与故障",
+    "deps": [
+      "ui-contract",
+      "controller"
+    ],
+    "goal": "为UC01/02/05/06/09/10提供与CLI一致的校验、异步进度和恢复确认。",
+    "scope": [
+      "web.py/cli.py/static：全量配置与数据预检、启动返回Run/Attempt、Stop确认、UC10结果、显式恢复确认。",
+      "完成/可恢复步数分开显示；清理不完成时禁用重复启动/恢复。"
+    ],
+    "accept": [
+      "非法模型/JSONL行、P/G/W、world_size/代码不兼容均在对应操作前报告具体字段。",
+      "用户确认恢复C5后只创建一次A1；锁内复核失效时拒绝并解释。",
+      "Stop 2秒内确认，终态以保存和清理结果为准；显示故障阶段与Rank。",
+      "通过真实子进程/HTTP/浏览器检查，不以FakeProcess证明生命周期已完成。"
+    ],
+    "tests": "make check；新增 tests/test_console_process.py（按需要标integration）；真实浏览器启动/停止/恢复。",
+    "refs": "§5/6/9；D-04；FR01–03/07–10/12；AC01/02/07/08/18/20",
+    "priority": "p1",
+    "kind": "feature"
+  },
+  {
+    "key": "export",
+    "title": "feat(interface): 实现固定截点导出与对照实验派生",
+    "owner": "wendaining",
+    "reviewer": "Aphrody-Dy",
+    "areas": [
+      "interface"
+    ],
+    "milestone": "M2 集成与故障",
+    "deps": [
+      "history",
+      "query",
+      "plugins"
+    ],
+    "goal": "让离线复盘保留全部尝试与失败历史，并让改变奖励规则产生独立Run。",
+    "scope": [
+      "CLI/Web export和derive共用服务，导出schema与固定索引截点，记录baseline_run_id和变更说明。",
+      "导出历史Attempt、回滚事件、样本/指标/检查点清单，默认排除权重与凭据。"
+    ],
+    "accept": [
+      "导出期间训练追加不会形成跨截点混合记录；历史A0/6与A1/6均可分别恢复读取。",
+      "派生不修改原Run，奖励规则变更可通过新配置启动；resume拒绝算法变更。",
+      "归档不包含权重、环境凭据、外部符号链接或任意路径；已有目标不静默覆盖。",
+      "离线用同schema读取样本，与导出时索引一致；README给实际命令。"
+    ],
+    "tests": "tests/test_export.py/test_derivation.py；make check；真实ZIP文件逐项验证。",
+    "refs": "§9；FR11/13/14/17；BR07/09；AC11/12/17",
+    "priority": "p1",
+    "kind": "feature"
+  },
+  {
+    "key": "evidence",
+    "title": "test: 建立 AC 与 F01–F08 的证据和故障用例基线",
+    "owner": "onnisama",
+    "reviewer": "Palind-Rome",
+    "areas": [
+      "verification"
+    ],
+    "milestone": "M1 核心设计对齐",
+    "deps": [],
+    "goal": "把作业二的演算证据和未来集成实测分开管理，明确故障集来源及注入方式。",
+    "scope": [
+      "新增 evidence schema/校验命令、F01–F08机器可读目录，来源指向SRS AC和作业二边界。",
+      "把已有36序列、6个文件发布边界、Token归一化检查纳入可重复协议测试；不声称真实分布式通过。",
+      "完善当前配置验证缺口测试：CLI validate未扫描全部JSONL等；实际修复归controller/recovery-ui。"
+    ],
+    "accept": [
+      "每用例具备来源、阶段、前置、触发、control对照、种子、预期断言、计时字段、清理范围。",
+      "证据schema区分protocol/cpu-integration/gpu/performance/usability，缺提交/环境/命令/结果拒绝。",
+      "t_fault/t_detect/t_terminate/t_clean采用可比较时间来源；未执行项显示pending。",
+      "README提供无需GPU的复现命令；输入输出及失败测试可复验。"
+    ],
+    "tests": "新增 tests/test_evidence.py 与协议检查测试；make check。",
+    "refs": "§7/8/10；D-05；AC01–22",
+    "priority": "p1",
+    "kind": "task"
+  },
+  {
+    "key": "fault-runtime",
+    "title": "test(core): 验证真实进程与 Ray 故障清理",
+    "owner": "onnisama",
+    "reviewer": "Palind-Rome",
+    "areas": [
+      "verification",
+      "core"
+    ],
+    "milestone": "M2 集成与故障",
+    "deps": [
+      "controller",
+      "evidence"
+    ],
+    "goal": "用隔离环境验证F01/F02/F06和Stop时限，补齐旧程序finally无法证明的可靠性。",
+    "scope": [
+      "真实创建第二Actor时失败、终止本次Worker、主控退出、阶段挂起但心跳仍正常、清理失败。",
+      "使用专用Ray命名空间和资源登记，保留无故障control；禁止影响其他实验。"
+    ],
+    "accept": [
+      "AC05/13/15/19时限和状态均满足；清理失败不释放占用，不允许新启动。",
+      "第一Actor在第二Actor失败时仍可追踪并清理；共享Ray保持运行。",
+      "验证用户Stop 2秒确认并在安全边界保存，超时按故障处理。",
+      "日志包含原始错误、受影响Rank、各时间点、终止后实际资源查询证据。"
+    ],
+    "tests": "新增 tests/test_fault_runtime.py，标integration；make check + make integration；GPU/OOM实测另获授权。",
+    "refs": "§5/7；F01/02/06；AC05/07/13/15/19",
+    "priority": "p1",
+    "kind": "task"
+  },
+  {
+    "key": "fault-storage",
+    "title": "test(storage): 验证部分提交、损坏与回滚历史",
+    "owner": "onnisama",
+    "reviewer": "Aphrody-Dy",
+    "areas": [
+      "verification",
+      "storage"
+    ],
+    "milestone": "M2 集成与故障",
+    "deps": [
+      "checkpoints",
+      "controller",
+      "evidence"
+    ],
+    "goal": "以真实文件和协议边界验证F03/F04/F05/F08，确保部分成功不会成为可恢复版本。",
+    "scope": [
+      "乱序重复旧Attempt ACK；Rank部分更新失败；保存中断/ENOSPC/权限错误；篡改删除状态与兼容性错误。",
+      "从C5恢复重做6，验证默认有效轨迹和完整历史导出；已发布但回执丢失要重新发现。"
+    ],
+    "accept": [
+      "故障中版本不因单Rank成功推进；未发布清单不能加载；完整C5始终可见。",
+      "缺失/哈希/代码/world_size/数据/目标步错误100%拒绝并列出具体原因。",
+      "保留旧历史与失败事件，正常恢复从k+1开始；不能只测latest指针。",
+      "记录受控故障与真实断电测试的边界，不能夸大目录fsync测试。"
+    ],
+    "tests": "新增 tests/test_fault_storage.py + integration恢复用例；make check + make integration。",
+    "refs": "§3/5/7；F03/04/05/08；AC08/09/14/17/18",
+    "priority": "p1",
+    "kind": "task"
+  },
+  {
+    "key": "user-accept",
+    "title": "test(interface): 验收查询性能、断连和学习者任务",
+    "owner": "onnisama",
+    "reviewer": "wendaining",
+    "areas": [
+      "verification",
+      "interface"
+    ],
+    "milestone": "M3 演示与交付",
+    "deps": [
+      "trace-ui",
+      "recovery-ui",
+      "export",
+      "evidence"
+    ],
+    "goal": "用真实HTTP/浏览器和目标用户验证老师强调的可观察性，不只看页面截图。",
+    "scope": [
+      "100Run×1000Step可重复记录集，分页查询基准；断连/重连和训练继续。",
+      "组织至少10名非开发目标用户，使用相同说明书完成首次启动和指定样本解释，匿名保存耗时/正确性。",
+      "对详细追踪开关记录耗时、内存与丢失事件数；不预设未经测量的性能结论。"
+    ],
+    "accept": [
+      "查询P95≤2秒，给机器/并发/请求数/预热/计时范围；不把生成fixture称为实训历史。",
+      "至少90%目标用户环境就绪后10分钟进入首Step；15分钟内正确解释样本奖励/优势/Rank。",
+      "断连接口时训练继续，显示最后更新时间；重连恢复实际历史与当前有效索引。",
+      "未达标项转缺陷Issue，不编造用户反馈或删去失败样本。"
+    ],
+    "tests": "该任务新增真实浏览器及性能脚本；make check；附匿名用户测试记录和可复现命令。",
+    "refs": "§6/10；NFR-U01/U02/P01；F07；AC06/16/21",
+    "priority": "p1",
+    "kind": "task"
+  },
+  {
+    "key": "release",
+    "title": "build: 汇总验收证据并制作期末演示与交付版本",
+    "owner": "onnisama",
+    "reviewer": "Palind-Rome",
+    "areas": [
+      "delivery",
+      "verification"
+    ],
+    "milestone": "M3 演示与交付",
+    "deps": [
+      "numerics",
+      "fault-runtime",
+      "fault-storage",
+      "user-accept"
+    ],
+    "goal": "把已验证系统交付为可安装可复现的版本；Part III 发布后再补课程专属材料。",
+    "scope": [
+      "安装手册、演示脚本、AC矩阵、已知限制、wheel/sdist与SHA256SUMS、提交/依赖锁定。",
+      "演示真实双卡训练、指定样本解释、故障恢复、历史对比、导出与派生。",
+      "建立release任务分支更新版本后合入dev，再以dev→main发布PR；不要强推或绕过审批。"
+    ],
+    "accept": [
+      "Must验收全部有对应SHA实测证据，Should明确完成/延期；不能拿CPU算术替GPU结果。",
+      "从制品新环境安装并验证CLI与静态资源，按文档复现演示。",
+      "手动Release在main执行完整CI与CPU集成后生成草稿；检查版本、manifest与校验和。",
+      "课程Part III若仍未发布，交付写明暂未覆盖其未知要求；不臆造截止日期。"
+    ],
+    "tests": "make check + make integration；经授权的GPU与用户验收证据；草稿Release安装复验。",
+    "refs": "作业二全部；后续Part III另行差异核对",
+    "priority": "p1",
+    "kind": "task"
+  }
+]

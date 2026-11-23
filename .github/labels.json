@@ -1,0 +1,102 @@
+[
+  {
+    "name": "type:feature",
+    "color": "1D76DB",
+    "description": "功能实现"
+  },
+  {
+    "name": "type:bug",
+    "color": "1D76DB",
+    "description": "缺陷修复"
+  },
+  {
+    "name": "type:task",
+    "color": "1D76DB",
+    "description": "工程与验证任务"
+  },
+  {
+    "name": "type:docs",
+    "color": "1D76DB",
+    "description": "设计与文档"
+  },
+  {
+    "name": "area:core",
+    "color": "C5DEF5",
+    "description": "运行控制与版本"
+  },
+  {
+    "name": "area:algorithm",
+    "color": "C5DEF5",
+    "description": "组计算与模型数值"
+  },
+  {
+    "name": "area:storage",
+    "color": "C5DEF5",
+    "description": "记录与检查点"
+  },
+  {
+    "name": "area:interface",
+    "color": "C5DEF5",
+    "description": "Web 与 CLI"
+  },
+  {
+    "name": "area:verification",
+    "color": "C5DEF5",
+    "description": "故障与验收"
+  },
+  {
+    "name": "area:automation",
+    "color": "C5DEF5",
+    "description": "协作与 CI"
+  },
+  {
+    "name": "area:delivery",
+    "color": "C5DEF5",
+    "description": "打包与交付"
+  },
+  {
+    "name": "priority:p0",
+    "color": "D93F0B",
+    "description": "阻塞项目基线"
+  },
+  {
+    "name": "priority:p1",
+    "color": "D93F0B",
+    "description": "本轮必需任务"
+  },
+  {
+    "name": "priority:p2",
+    "color": "D93F0B",
+    "description": "后续增强"
+  },
+  {
+    "name": "status:triage",
+    "color": "EDEDED",
+    "description": "待确认任务范围"
+  },
+  {
+    "name": "status:ready",
+    "color": "EDEDED",
+    "description": "依赖满足，可以实施"
+  },
+  {
+    "name": "status:in-progress",
+    "color": "EDEDED",
+    "description": "负责人正在实施"
+  },
+  {
+    "name": "status:blocked",
+    "color": "EDEDED",
+    "description": "前置依赖或环境尚未满足"
+  },
+  {
+    "name": "agent:ready",
+    "color": "D4C5F9",
+    "description": "任务范围已确认，可以交给 Agent"
+  },
+  {
+    "name": "agent:assisted",
+    "color": "D4C5F9",
+    "description": "PR 包含 Agent 辅助工作"
+  }
+]

@@ -4,9 +4,10 @@ updates:
     directory: /
     target-branch: dev
     schedule:
-      interval: monthly
+      interval: weekly
     open-pull-requests-limit: 3
     # Keep bot branches inside the same naming/PR routing policy as humans.
     commit-message:
       prefix: 'ci'
-    labels: [dependencies]
+    labels: ["type:task", "area:automation"]
+    assignees: [onnisama]
