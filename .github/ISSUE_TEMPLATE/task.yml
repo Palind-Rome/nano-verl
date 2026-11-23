@@ -1,0 +1,41 @@
+name: 工程任务
+description: 协作、验证、设计调整与交付
+labels: ["type:task", "status:triage", "priority:p2"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: 目标
+      description: 关联作业二章节、FR/BR/AC/D 编号；问题报告给出实际与预期结果。
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: 实现范围
+      description: 明确文件、接口、交付物及不在本任务中的内容。
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 验收条件
+      description: 使用未完成的复选框；写出实际命令、数据与失败判据。
+      value: "- [ ] "
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: 依赖
+      description: 有依赖时将 none 改为编号列表，例如 #7, #8；另写明准备条件。
+      value: "<!-- depends-on: none -->"
+    validations:
+      required: true
+  - type: textarea
+    id: review
+    attributes:
+      label: 评审
+      description: 用 GitHub 账号指定一位非作者审查者，并列出关注点。
+    validations:
+      required: true

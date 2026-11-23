@@ -1,0 +1,12 @@
+{
+  "repository": "Palind-Rome/nano-verl",
+  "defaultBranch": "main",
+  "integrationBranch": "dev",
+  "triage": "Palind-Rome",
+  "members": {
+    "Palind-Rome": {"area": "core", "reviewer": "Aphrody-Dy"},
+    "Aphrody-Dy": {"area": "algorithm", "reviewer": "Palind-Rome"},
+    "wendaining": {"area": "interface", "reviewer": "onnisama"},
+    "onnisama": {"area": "verification", "reviewer": "wendaining"}
+  }
+}

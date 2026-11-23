@@ -1,21 +1,41 @@
-name: 缺陷报告
-description: 描述可复现的问题及预期行为
-title: '[Bug] '
+name: 缺陷修复
+description: 修复可复现的设计或运行偏差
+labels: ["type:bug", "status:triage", "priority:p2"]
 body:
   - type: textarea
-    id: problem
+    id: goal
     attributes:
-      label: 现象与预期
+      label: 目标
+      description: 关联作业二章节、FR/BR/AC/D 编号；问题报告给出实际与预期结果。
     validations:
       required: true
   - type: textarea
-    id: reproduce
+    id: scope
     attributes:
-      label: 最小复现步骤
-      description: 命令、脱敏配置、Python/依赖版本；不要上传私有数据或凭证。
+      label: 实现范围
+      description: 明确文件、接口、交付物及不在本任务中的内容。
     validations:
       required: true
   - type: textarea
-    id: evidence
+    id: acceptance
     attributes:
-      label: 相关日志或诊断
+      label: 验收条件
+      description: 使用未完成的复选框；写出实际命令、数据与失败判据。
+      value: "- [ ] "
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: 依赖
+      description: 有依赖时将 none 改为编号列表，例如 #7, #8；另写明准备条件。
+      value: "<!-- depends-on: none -->"
+    validations:
+      required: true
+  - type: textarea
+    id: review
+    attributes:
+      label: 评审
+      description: 用 GitHub 账号指定一位非作者审查者，并列出关注点。
+    validations:
+      required: true

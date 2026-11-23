@@ -1,0 +1,97 @@
+# 需求与验收追溯
+
+依据：已提交作业二 §1–10 与 SRS v2 §4、§6。当前实现和旧测试不是新的验收证据；表内任务完成并提供实测记录后再更新状态。
+治理配置本身不表示产品需求完成。GPU、性能、用户研究分别保留独立证据。
+
+## AC 验收
+
+| AC | 判据摘要 | 实现与验证任务 | 状态 |
+| --- | --- | --- | --- |
+| AC01（Must） | 非法字段拒绝并指出原因 | [#15](https://github.com/Palind-Rome/nano-verl/issues/15)、[#20](https://github.com/Palind-Rome/nano-verl/issues/20)、[#22](https://github.com/Palind-Rome/nano-verl/issues/22) | 待作业二复验 |
+| AC02（Must） | 全量JSONL非法行/空Prompt校验 | [#15](https://github.com/Palind-Rome/nano-verl/issues/15)、[#20](https://github.com/Palind-Rome/nano-verl/issues/20)、[#22](https://github.com/Palind-Rome/nano-verl/issues/22) | 待作业二复验 |
+| AC03（Must） | 真实双GPU至少10步与DDP事件 | [#15](https://github.com/Palind-Rome/nano-verl/issues/15)、[#16](https://github.com/Palind-Rome/nano-verl/issues/16) | 待作业二复验 |
+| AC04（Must） | 固定批次loss/梯度/参数逐元素容差 | [#11](https://github.com/Palind-Rome/nano-verl/issues/11)、[#16](https://github.com/Palind-Rome/nano-verl/issues/16) | 待作业二复验 |
+| AC05（Must） | Worker退出与清理时限 | [#10](https://github.com/Palind-Rome/nano-verl/issues/10)、[#23](https://github.com/Palind-Rome/nano-verl/issues/23) | 待作业二复验 |
+| AC06（Must） | 完整组与样本解释 | [#18](https://github.com/Palind-Rome/nano-verl/issues/18)、[#19](https://github.com/Palind-Rome/nano-verl/issues/19)、[#25](https://github.com/Palind-Rome/nano-verl/issues/25) | 待作业二复验 |
+| AC07（Must） | Stop 2秒确认、安全保存清理 | [#15](https://github.com/Palind-Rome/nano-verl/issues/15)、[#20](https://github.com/Palind-Rome/nano-verl/issues/20)、[#23](https://github.com/Palind-Rome/nano-verl/issues/23) | 待作业二复验 |
+| AC08（Must） | 缺优化器/损坏文件拒绝 | [#14](https://github.com/Palind-Rome/nano-verl/issues/14)、[#24](https://github.com/Palind-Rome/nano-verl/issues/24) | 待作业二复验 |
+| AC09（Must） | 新Attempt从k+1续训10步、历史保留 | [#9](https://github.com/Palind-Rome/nano-verl/issues/9)、[#15](https://github.com/Palind-Rome/nano-verl/issues/15) | 待作业二复验 |
+| AC10（Must） | 零方差优势为零 | [#11](https://github.com/Palind-Rome/nano-verl/issues/11) | 待作业二复验 |
+| AC11（Must） | 固定截点离线导出，无权重凭据 | [#21](https://github.com/Palind-Rome/nano-verl/issues/21) | 待作业二复验 |
+| AC12（Must） | 改奖励派生新Run，保留基线 | [#13](https://github.com/Palind-Rome/nano-verl/issues/13)、[#21](https://github.com/Palind-Rome/nano-verl/issues/21) | 待作业二复验 |
+| AC13（Must） | 第二Actor失败仍清理首个 | [#10](https://github.com/Palind-Rome/nano-verl/issues/10)、[#23](https://github.com/Palind-Rome/nano-verl/issues/23) | 待作业二复验 |
+| AC14（Must） | 磁盘/权限失败不发布半成品 | [#14](https://github.com/Palind-Rome/nano-verl/issues/14)、[#24](https://github.com/Palind-Rome/nano-verl/issues/24) | 待作业二复验 |
+| AC15（Must） | 主控退出独立监督接管 | [#10](https://github.com/Palind-Rome/nano-verl/issues/10)、[#23](https://github.com/Palind-Rome/nano-verl/issues/23) | 待作业二复验 |
+| AC16（Must） | 页面断连训练继续，重连真实状态 | [#19](https://github.com/Palind-Rome/nano-verl/issues/19)、[#25](https://github.com/Palind-Rome/nano-verl/issues/25) | 待作业二复验 |
+| AC17（Must） | C5恢复重做6，新旧历史同时保留 | [#9](https://github.com/Palind-Rome/nano-verl/issues/9)、[#18](https://github.com/Palind-Rome/nano-verl/issues/18)、[#21](https://github.com/Palind-Rome/nano-verl/issues/21)、[#24](https://github.com/Palind-Rome/nano-verl/issues/24) | 待作业二复验 |
+| AC18（Must） | world_size/数据/代码/目标步不兼容拒绝 | [#14](https://github.com/Palind-Rome/nano-verl/issues/14)、[#13](https://github.com/Palind-Rome/nano-verl/issues/13)、[#20](https://github.com/Palind-Rome/nano-verl/issues/20) | 待作业二复验 |
+| AC19（Must） | 无法清理30秒明确失败并阻止启动 | [#10](https://github.com/Palind-Rome/nano-verl/issues/10)、[#23](https://github.com/Palind-Rome/nano-verl/issues/23) | 待作业二复验 |
+| AC20（Must） | P2G3W2通过、P3G3W2拒绝 | [#11](https://github.com/Palind-Rome/nano-verl/issues/11)、[#15](https://github.com/Palind-Rome/nano-verl/issues/15)、[#20](https://github.com/Palind-Rome/nano-verl/issues/20) | 待作业二复验 |
+| AC21（Should） | 实际组统计/Token计数/公式展开 | [#11](https://github.com/Palind-Rome/nano-verl/issues/11)、[#12](https://github.com/Palind-Rome/nano-verl/issues/12)、[#19](https://github.com/Palind-Rome/nano-verl/issues/19) | 待作业二复验 |
+| AC22（Should） | 多因素配置差异提示 | [#13](https://github.com/Palind-Rome/nano-verl/issues/13)、[#21](https://github.com/Palind-Rome/nano-verl/issues/21) | 待作业二复验 |
+
+## 功能要求
+
+| FR | 对应任务 |
+| --- | --- |
+| FR01（Must） | [#15](https://github.com/Palind-Rome/nano-verl/issues/15)、[#20](https://github.com/Palind-Rome/nano-verl/issues/20) |
+| FR02（Must） | [#11](https://github.com/Palind-Rome/nano-verl/issues/11)、[#15](https://github.com/Palind-Rome/nano-verl/issues/15)、[#20](https://github.com/Palind-Rome/nano-verl/issues/20) |
+| FR03（Must） | [#10](https://github.com/Palind-Rome/nano-verl/issues/10)、[#15](https://github.com/Palind-Rome/nano-verl/issues/15) |
+| FR04（Must） | [#15](https://github.com/Palind-Rome/nano-verl/issues/15)、[#16](https://github.com/Palind-Rome/nano-verl/issues/16) |
+| FR05（Must） | [#15](https://github.com/Palind-Rome/nano-verl/issues/15)、[#19](https://github.com/Palind-Rome/nano-verl/issues/19) |
+| FR06（Must） | [#12](https://github.com/Palind-Rome/nano-verl/issues/12)、[#18](https://github.com/Palind-Rome/nano-verl/issues/18)、[#19](https://github.com/Palind-Rome/nano-verl/issues/19) |
+| FR07（Must） | [#10](https://github.com/Palind-Rome/nano-verl/issues/10)、[#15](https://github.com/Palind-Rome/nano-verl/issues/15)、[#20](https://github.com/Palind-Rome/nano-verl/issues/20) |
+| FR08（Must） | [#15](https://github.com/Palind-Rome/nano-verl/issues/15)、[#20](https://github.com/Palind-Rome/nano-verl/issues/20) |
+| FR09（Must） | [#14](https://github.com/Palind-Rome/nano-verl/issues/14)、[#15](https://github.com/Palind-Rome/nano-verl/issues/15) |
+| FR10（Must） | [#14](https://github.com/Palind-Rome/nano-verl/issues/14)、[#20](https://github.com/Palind-Rome/nano-verl/issues/20) |
+| FR11（Must） | [#21](https://github.com/Palind-Rome/nano-verl/issues/21) |
+| FR12（Must） | [#18](https://github.com/Palind-Rome/nano-verl/issues/18)、[#20](https://github.com/Palind-Rome/nano-verl/issues/20)、[#21](https://github.com/Palind-Rome/nano-verl/issues/21) |
+| FR13（Must） | [#13](https://github.com/Palind-Rome/nano-verl/issues/13) |
+| FR14（Must） | [#13](https://github.com/Palind-Rome/nano-verl/issues/13)、[#21](https://github.com/Palind-Rome/nano-verl/issues/21) |
+| FR15（Must） | [#10](https://github.com/Palind-Rome/nano-verl/issues/10)、[#23](https://github.com/Palind-Rome/nano-verl/issues/23) |
+| FR16（Must） | [#10](https://github.com/Palind-Rome/nano-verl/issues/10)、[#23](https://github.com/Palind-Rome/nano-verl/issues/23) |
+| FR17（Must） | [#9](https://github.com/Palind-Rome/nano-verl/issues/9)、[#18](https://github.com/Palind-Rome/nano-verl/issues/18)、[#21](https://github.com/Palind-Rome/nano-verl/issues/21) |
+| FR18（Should） | [#12](https://github.com/Palind-Rome/nano-verl/issues/12)、[#19](https://github.com/Palind-Rome/nano-verl/issues/19) |
+| FR19（Should） | [#13](https://github.com/Palind-Rome/nano-verl/issues/13)、[#21](https://github.com/Palind-Rome/nano-verl/issues/21) |
+| FR20（Must） | [#19](https://github.com/Palind-Rome/nano-verl/issues/19)、[#25](https://github.com/Palind-Rome/nano-verl/issues/25) |
+
+## 业务规则、修订与故障
+
+| 依据 | 对应任务 |
+| --- | --- |
+| BR01 完整组 | [#11](https://github.com/Palind-Rome/nano-verl/issues/11) |
+| BR02 概率/掩码 | [#8](https://github.com/Palind-Rome/nano-verl/issues/8)、[#11](https://github.com/Palind-Rome/nano-verl/issues/11)、[#12](https://github.com/Palind-Rome/nano-verl/issues/12) |
+| BR03 全局归一化 | [#11](https://github.com/Palind-Rome/nano-verl/issues/11)、[#16](https://github.com/Palind-Rome/nano-verl/issues/16) |
+| BR04 完成/保存进度 | [#8](https://github.com/Palind-Rome/nano-verl/issues/8)、[#15](https://github.com/Palind-Rome/nano-verl/issues/15)、[#14](https://github.com/Palind-Rome/nano-verl/issues/14) |
+| BR05 恢复兼容 | [#14](https://github.com/Palind-Rome/nano-verl/issues/14)、[#13](https://github.com/Palind-Rome/nano-verl/issues/13) |
+| BR06 禁止部分提交 | [#8](https://github.com/Palind-Rome/nano-verl/issues/8)、[#15](https://github.com/Palind-Rome/nano-verl/issues/15)、[#24](https://github.com/Palind-Rome/nano-verl/issues/24) |
+| BR07 独立派生 | [#13](https://github.com/Palind-Rome/nano-verl/issues/13)、[#21](https://github.com/Palind-Rome/nano-verl/issues/21) |
+| BR08 数量约束 | [#11](https://github.com/Palind-Rome/nano-verl/issues/11)、[#15](https://github.com/Palind-Rome/nano-verl/issues/15) |
+| BR09 历史隔离 | [#9](https://github.com/Palind-Rome/nano-verl/issues/9)、[#24](https://github.com/Palind-Rome/nano-verl/issues/24) |
+| BR10 资源归属 | [#10](https://github.com/Palind-Rome/nano-verl/issues/10)、[#23](https://github.com/Palind-Rome/nano-verl/issues/23) |
+| D-01 跨入口样本一致 | [#12](https://github.com/Palind-Rome/nano-verl/issues/12)、[#18](https://github.com/Palind-Rome/nano-verl/issues/18)、[#19](https://github.com/Palind-Rome/nano-verl/issues/19) |
+| D-02 详细阶段回放（Should） | [#19](https://github.com/Palind-Rome/nano-verl/issues/19) |
+| D-03 策略版本 | [#8](https://github.com/Palind-Rome/nano-verl/issues/8)、[#15](https://github.com/Palind-Rome/nano-verl/issues/15) |
+| D-04 确认恢复 | [#14](https://github.com/Palind-Rome/nano-verl/issues/14)、[#10](https://github.com/Palind-Rome/nano-verl/issues/10)、[#15](https://github.com/Palind-Rome/nano-verl/issues/15)、[#20](https://github.com/Palind-Rome/nano-verl/issues/20) |
+| D-05 故障来源与证据 | [#22](https://github.com/Palind-Rome/nano-verl/issues/22)、[#23](https://github.com/Palind-Rome/nano-verl/issues/23)、[#24](https://github.com/Palind-Rome/nano-verl/issues/24) |
+| F01/F02/F06 进程与监督 | [#10](https://github.com/Palind-Rome/nano-verl/issues/10)、[#23](https://github.com/Palind-Rome/nano-verl/issues/23) |
+| F03 回执/部分更新 | [#8](https://github.com/Palind-Rome/nano-verl/issues/8)、[#24](https://github.com/Palind-Rome/nano-verl/issues/24) |
+| F04/F05 保存/完整性 | [#14](https://github.com/Palind-Rome/nano-verl/issues/14)、[#24](https://github.com/Palind-Rome/nano-verl/issues/24) |
+| F07 断连 | [#19](https://github.com/Palind-Rome/nano-verl/issues/19)、[#25](https://github.com/Palind-Rome/nano-verl/issues/25) |
+| F08 历史重做 | [#9](https://github.com/Palind-Rome/nano-verl/issues/9)、[#24](https://github.com/Palind-Rome/nano-verl/issues/24) |
+| NFR-U01/U02/U04 首次启动/解释/可读性 | [#17](https://github.com/Palind-Rome/nano-verl/issues/17)、[#25](https://github.com/Palind-Rome/nano-verl/issues/25) |
+| NFR-U03 输入错误 | [#15](https://github.com/Palind-Rome/nano-verl/issues/15)、[#20](https://github.com/Palind-Rome/nano-verl/issues/20) |
+| NFR-C01/C02 数值 | [#11](https://github.com/Palind-Rome/nano-verl/issues/11)、[#16](https://github.com/Palind-Rome/nano-verl/issues/16) |
+| NFR-R01/R03/R04 检测/停止/清理 | [#10](https://github.com/Palind-Rome/nano-verl/issues/10)、[#15](https://github.com/Palind-Rome/nano-verl/issues/15)、[#23](https://github.com/Palind-Rome/nano-verl/issues/23) |
+| NFR-R02/R05 完整性/历史 | [#9](https://github.com/Palind-Rome/nano-verl/issues/9)、[#14](https://github.com/Palind-Rome/nano-verl/issues/14)、[#24](https://github.com/Palind-Rome/nano-verl/issues/24) |
+| NFR-P01 查询P95 | [#18](https://github.com/Palind-Rome/nano-verl/issues/18)、[#25](https://github.com/Palind-Rome/nano-verl/issues/25) |
+| NFR-P02 预算 | [#15](https://github.com/Palind-Rome/nano-verl/issues/15) |
+| NFR-S01 本地服务边界 | [#20](https://github.com/Palind-Rome/nano-verl/issues/20)、[#25](https://github.com/Palind-Rome/nano-verl/issues/25) |
+| NFR-S02 导出范围 | [#21](https://github.com/Palind-Rome/nano-verl/issues/21) |
+
+## 证据更新规则
+
+每项记录提交SHA、命令、环境、实际结果、失败/跳过原因及制品链接。不能用任务关闭数量代替验收。
+数值容差、故障时限、性能规模和目标用户样本数见 [测试说明](../testing.md)。
+协议演算、真实CPU、GPU、性能和用户测试分开；Should延期不豁免关联Must。
+新Part III公布后增设差异Issue，更新矩阵并保留变更理由。

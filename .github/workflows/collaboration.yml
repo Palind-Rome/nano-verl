@@ -1,0 +1,35 @@
+name: Issue coordination
+on:
+  issues:
+    types: [opened, reopened, edited, labeled, unlabeled, assigned, unassigned, closed]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [dev]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: 要重新检查的 Issue 编号
+        required: true
+        type: string
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+  checks: read
+concurrency:
+  group: coordination-${{ github.event.issue.number || github.event.workflow_run.head_sha || inputs.issue_number }}
+  cancel-in-progress: false
+jobs:
+  coordinate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # Privileged metadata operation: only trusted default-branch code; no PR artifacts/code.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - run: python3 scripts/collaboration.py event
+        env:
+          GH_TOKEN: ${{ github.token }}
