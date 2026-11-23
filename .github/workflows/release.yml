@@ -1,85 +1,44 @@
 name: Release package
-
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Version tag matching pyproject.toml, e.g. v0.1.0'
+        description: 与 pyproject.toml 一致的新版本，例如 v0.1.0
         required: true
         type: string
-
 permissions:
   contents: read
-
 concurrency:
-  group: release
+  group: release-package
   cancel-in-progress: false
-
 jobs:
-  build:
-    name: Prepare reviewed main package
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      HF_HUB_OFFLINE: '1'
-      TRANSFORMERS_OFFLINE: '1'
-      CUDA_VISIBLE_DEVICES: ''
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
-        with:
-          python-version: '3.11'
-      - name: Validate tag against package version
+      - run: python3 scripts/check_release.py "$RELEASE_TAG"
         env:
           RELEASE_TAG: ${{ inputs.tag }}
-        run: |
-          python3 - <<'PY'
-          import os
-          import re
-          import tomllib
-          from pathlib import Path
-          tag = os.environ['RELEASE_TAG']
-          version = tomllib.loads(Path('pyproject.toml').read_text())['project']['version']
-          if not re.fullmatch(r'v\d+\.\d+\.\d+(?:(?:a|b|rc)\d+)?', tag) or tag != 'v' + version:
-              raise SystemExit('Tag must equal v + pyproject.toml project.version.')
-          PY
-      - run: uv sync --locked --extra cpu --group dev
-      - run: uv run --no-sync ruff check .
-      - run: uv run --no-sync ruff format --check .
-      - run: uv run --no-sync pytest tests/test_branch_policy.py tests/test_config.py tests/test_web.py -q
-      - run: uv build
-      - uses: actions/upload-artifact@v4
-        with:
-          name: release-distributions
-          path: dist/*
-          if-no-files-found: error
-          retention-days: 14
-
-  publish:
-    name: Create draft GitHub release
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+  verify:
+    needs: prepare
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+  integration:
+    needs: prepare
+    uses: ./.github/workflows/integration.yml
+    permissions:
+      contents: read
+  deliver:
+    needs: [verify, integration]
+    uses: ./.github/workflows/delivery.yml
     permissions:
       contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: release-distributions
-          path: dist
-      - name: Create draft release for the selected main commit
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ inputs.tag }}
-          RELEASE_COMMIT: ${{ github.sha }}
-        run: |
-          existing=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$RELEASE_TAG" \
-            --jq "map(select(.ref == \"refs/tags/$RELEASE_TAG\")) | length")
-          test "$existing" = 0 || { echo 'Refusing to reuse an existing version tag.'; exit 1; }
-          gh release create "$RELEASE_TAG" dist/* \
-            --target "$RELEASE_COMMIT" --title "$RELEASE_TAG" \
-            --draft --generate-notes
+    with:
+      tag: ${{ inputs.tag }}

@@ -1,20 +1,16 @@
 name: Manual CPU integration
-
-# Training is opt-in. A push or PR never starts this workflow.
 on:
   workflow_dispatch:
-
+  workflow_call:
 permissions:
   contents: read
-
 concurrency:
-  group: cpu-integration-${{ github.ref }}
+  group: integration-${{ github.sha }}
   cancel-in-progress: false
-
 jobs:
   ray-cpu:
-    name: Ray CPU training integration
-    runs-on: ubuntu-latest
+    name: Ray CPU integration
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
       CUDA_VISIBLE_DEVICES: ''
@@ -23,14 +19,22 @@ jobs:
       RAY_USAGE_STATS_ENABLED: '0'
       OMP_NUM_THREADS: '1'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
         with:
+          version: '0.12.5'
           python-version: '3.11'
           enable-cache: true
           cache-dependency-glob: uv.lock
       - run: uv sync --locked --extra cpu --group dev
-      - name: Run integration suite using locally constructed tiny models
-        run: uv run --no-sync pytest -m integration -v
+      - run: make integration
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ray-cpu-${{ github.sha }}
+          path: .local/test-results/*.xml
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14

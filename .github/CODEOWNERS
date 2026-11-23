@@ -1,6 +1,23 @@
-# Replace or extend with team reviewers when collaborators are added.
-/.github/ @Palind-Rome
-/.githooks/ @Palind-Rome
-/AGENTS.md @Palind-Rome
-/contribution.md @Palind-Rome
-/scripts/ @Palind-Rome
+# Review routing; approvals still require a non-author member.
+* @Palind-Rome @onnisama
+/AGENTS.md @Palind-Rome @onnisama
+/CONTRIBUTING.md @Palind-Rome @onnisama
+/.github/ @Palind-Rome @onnisama
+/.githooks/ @Palind-Rome @onnisama
+/scripts/ @Palind-Rome @onnisama
+/src/nano_verl/algorithms.py @Aphrody-Dy @Palind-Rome
+/src/nano_verl/models.py @Aphrody-Dy @Palind-Rome
+/src/nano_verl/data.py @Aphrody-Dy @Palind-Rome
+/src/nano_verl/workers.py @Palind-Rome @Aphrody-Dy
+/src/nano_verl/trainer.py @Palind-Rome @Aphrody-Dy
+/src/nano_verl/protocol.py @Palind-Rome @Aphrody-Dy
+/src/nano_verl/storage.py @Palind-Rome @onnisama
+/src/nano_verl/supervisor.py @Palind-Rome @onnisama
+/src/nano_verl/web.py @wendaining @onnisama
+/src/nano_verl/cli.py @wendaining @Palind-Rome
+/src/nano_verl/static/ @wendaining @onnisama
+/tests/ @onnisama @Palind-Rome
+/tests/test_algorithms.py @Aphrody-Dy @onnisama
+/tests/test_models.py @Aphrody-Dy @onnisama
+/docs/requirements/ @Palind-Rome @Aphrody-Dy @onnisama
+/docs/console.md @wendaining @onnisama

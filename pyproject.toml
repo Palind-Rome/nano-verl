@@ -29,7 +29,8 @@ swanlab = ["swanlab>=0.6,<1"]
 nano-verl = "nano_verl.cli:main"
 
 [dependency-groups]
-dev = ["ruff>=0.11,<1", "pytest>=8.3,<10", "httpx>=0.28,<1", "build>=1.2", "pre-commit>=4,<5"]
+build = ["build>=1.2", "hatchling>=1.27"]
+dev = [{include-group = "build"}, "ruff>=0.11,<1", "pytest>=8.3,<10", "httpx>=0.28,<1", "pre-commit>=4,<5"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/nano_verl"]
@@ -63,4 +64,4 @@ ignore = ["E501"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["integration: numerical, model, or multi-process tests, run explicitly"]
+markers = ["integration: numerical, model, or multi-process tests, run explicitly", "gpu: requires separately authorized GPU resources"]
