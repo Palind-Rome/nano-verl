@@ -72,7 +72,15 @@ python3 scripts/compare_trace_json.py \
   --output .local/test-results/trace-cli.json
 ```
 
-真实浏览器截图见 [阶段事件与样本追踪](images/console-trace-live.png)。证据记录 Run/Attempt、快照、请求和样本，不提交运行目录、权重或检查点。
+真实浏览器截图：
+
+![真实训练样本的 Token、掩码和同组比较](images/console-trace-live.png)
+
+![真实训练阶段事件、请求过滤和事件缺口计数](images/console-trace-events.png)
+
+![浏览器断连时训练继续，页面保留最近读取和记录更新时间](images/console-trace-offline.png)
+
+[机器可读证据](evidence/trace-live-2026-12-06.json)记录 Run/Attempt、快照、请求和样本，不提交运行目录、权重或检查点。
 
 ## API 与边界
 
