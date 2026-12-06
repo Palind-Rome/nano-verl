@@ -16,7 +16,6 @@ from nano_verl.application import Application
 from nano_verl.checkpoint_store import CheckpointStore
 from nano_verl.config import TrainConfig
 from nano_verl.query import export_run
-from nano_verl.record_store import RecordStore
 
 _LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
 
@@ -137,6 +136,7 @@ def create_app(root: Path):
         limit: int = 100,
         cursor: str | None = None,
         snapshot_id: str | None = None,
+        include_uncommitted: bool = False,
     ):
         path = service.path(run_id)
         if kind == "checkpoints":
@@ -157,7 +157,8 @@ def create_app(root: Path):
             )
         if kind not in {"samples", "metrics", "events", "attempts"}:
             raise HTTPException(404, "Query not found")
-        result = RecordStore(path).query(
+        result = service.query(
+            run_id,
             kind,
             attempt=attempt,
             step_num=step_num,
@@ -166,6 +167,7 @@ def create_app(root: Path):
             limit=limit,
             cursor=cursor,
             snapshot_id=snapshot_id,
+            include_uncommitted=include_uncommitted,
         )
         return {**result, kind: result["records"]}
 

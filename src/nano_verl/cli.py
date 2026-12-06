@@ -51,6 +51,11 @@ def parser():
     trace.add_argument("--cursor")
     trace.add_argument("--snapshot")
     trace.add_argument("--json", action="store_true")
+    trace.add_argument(
+        "--include-uncommitted",
+        action="store_true",
+        help="inspect failed or pending capture with --attempt ID or all",
+    )
     derive = commands.add_parser(
         "derive", help="write a new configuration draft without changing or launching the baseline"
     )
@@ -126,9 +131,8 @@ def main(argv=None):
 
                 result = CheckpointStore(app.path(run)).catalog()
             elif args.command == "trace":
-                from nano_verl.record_store import RecordStore
-
-                result = RecordStore(app.path(run)).query(
+                result = app.query(
+                    run,
                     args.kind,
                     attempt=args.attempt,
                     step_num=args.step,
@@ -137,6 +141,7 @@ def main(argv=None):
                     limit=args.limit,
                     cursor=args.cursor,
                     snapshot_id=args.snapshot,
+                    include_uncommitted=args.include_uncommitted,
                 )
                 if not args.json:
                     print(

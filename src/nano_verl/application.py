@@ -439,4 +439,9 @@ class Application:
         )
 
     def trace(self, run_id, **filters):
-        return RecordStore(self.path(run_id)).query("samples", **filters)
+        return self.query(run_id, "samples", **filters)
+
+    def query(self, run_id, kind="samples", **filters):
+        from nano_verl.query import TraceQuery
+
+        return TraceQuery(self.path(run_id)).page(kind, **filters)
