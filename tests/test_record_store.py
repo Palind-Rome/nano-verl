@@ -9,7 +9,6 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 
 from nano_verl.record_store import CheckpointRef, RecordStore, RecordStoreError
-from nano_verl.storage import RunStore
 
 
 @pytest.fixture
@@ -230,8 +229,8 @@ def test_finished_attempt_rejects_late_commit_but_keeps_diagnostics(store):
 
 def test_legacy_directory_is_rejected_without_modification(tmp_path):
     path = tmp_path / "legacy"
-    legacy = RunStore(path)
-    legacy.append("samples", [{"step": 6, "sample_id": "old"}])
+    path.mkdir()
+    (path / "samples.jsonl").write_text('{"step":6,"sample_id":"old"}\n')
     original = (path / "samples.jsonl").read_bytes()
     with pytest.raises(RecordStoreError, match="schema|legacy|empty"):
         RecordStore.create(path, run_id="R1")

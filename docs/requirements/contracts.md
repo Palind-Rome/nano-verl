@@ -1,6 +1,6 @@
 # 实现交接契约
 
-本文件把作业二 §2–6 转为四人可共同使用的实现契约。以下是待实现目标，不能据此宣称当前 CLI/API 已具备功能。
+本文件把作业二 §2–6 转为四人可共同使用的实现契约。协议、存储、监督组件及主控接入按下述契约实现；详细交互验收仍需查看任务及实际测试证据。
 实现可调整类名和内部目录；外部字段/语义变化必须同步消费者、测试和 Issue，完成自查和验证；其他成员可提供审查建议。
 
 ## 分阶段接入
@@ -18,7 +18,7 @@ step_num 从 1 开始，采样 policy_version=step_num−1；request_id 在一�
 期望 Rank 集为 0…W−1。相同 ACK 不多计，冲突 ACK 失败；未知 Rank、旧 Attempt、错 Step/版本隔离。
 同令牌的副作用更新不重复执行；超时/无法确认完成时终止 Attempt，不能通过重试求成功。
 
-独立协议已由 [#8 实现说明](../protocol.md) 定义 RequestToken、UpdateAck、WorkerUpdateGuard 与 StepCommit；当前 Trainer/Worker 调用链尚未接入，不能将协议测试结果写成端到端训练验收。
+独立协议已由 [#8 实现说明](../protocol.md) 定义 RequestToken、UpdateAck、WorkerUpdateGuard 与 StepCommit；主控/Worker 调用链由 [运行说明](../controller.md) 接入；纯协议测试与真实生命周期测试分别保留。
 
 ## 样本记录 schema 2
 
@@ -46,7 +46,7 @@ RecordStore 接受不可变样本/指标、Step 提交事件、Attempt 来源和
 返回 `{schema_version, snapshot_id, records, next_cursor, validity, missing_reason}`；分页固定 snapshot_id。
 导出绑定同一 snapshot_id，同时保留历史及其有效性。检查点权重不进默认归档。
 
-独立 RecordStore 的 schema 2 日志、SQLite 可重建索引、查询选择器和快照规则见 [#9 实现说明](../record-store.md)。旧 Trainer 尚未接入，记录层接口不能代替全组 ACK、真实检查点校验或资源清理确认。
+独立 RecordStore 的 schema 2 日志、SQLite 可重建索引、查询选择器和快照规则见 [#9 实现说明](../record-store.md)。主控接入同一记录层；全组 ACK、真实检查点校验及资源清理确认分别由协议、检查点存储和监督组件提供。
 
 阶段事件包含 `{run_id, attempt_id, step_num, request_id, rank, process_id, local_seq, monotonic_ns, event, stage}`。
 event 为 stage_enter/stage_exit/fail；因果链接关联请求与响应，不直接比较不同进程单调时间的绝对值。

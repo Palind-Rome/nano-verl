@@ -231,6 +231,44 @@ class RecordStore:
         with self._session() as connection:
             return self._cutoff(connection)[1]
 
+    def summary(self, snapshot_id=None):
+        """Small indexed metadata query; never scan sample payloads for progress."""
+        with self._session() as connection:
+            seq, snapshot = self._cutoff(connection, snapshot_id)
+            row = connection.execute(
+                "SELECT * FROM attempts WHERE created_seq<=? ORDER BY created_seq DESC LIMIT 1",
+                (seq,),
+            ).fetchone()
+            result = {
+                "schema_version": 2,
+                "run_id": self.run_id,
+                "snapshot_id": snapshot,
+                "attempt_id": None,
+                "completed_step": 0,
+                "state": "not_started",
+                "pending_step": None,
+                "source_checkpoint": None,
+                "warnings": self._state(connection)["warnings"],
+            }
+            if row is None:
+                return result
+            completed = connection.execute(
+                "SELECT MAX(step) FROM lineage WHERE view_attempt=? AND committed_seq<=?",
+                (row["id"], seq),
+            ).fetchone()[0]
+            pending = connection.execute(
+                "SELECT MAX(step) FROM steps WHERE attempt=? AND prepared_seq<=? AND (committed_seq IS NULL OR committed_seq>?)",
+                (row["id"], seq, seq),
+            ).fetchone()[0]
+            result.update(
+                attempt_id=row["id"],
+                completed_step=completed or 0,
+                pending_step=pending,
+                state=row["state"] if row["closed_seq"] and row["closed_seq"] <= seq else "open",
+                source_checkpoint=decode(row["data"])["source_checkpoint"],
+            )
+            return result
+
     def _stamp(self, record, attempt, step):
         require(isinstance(record, dict), "sample/metrics must be a JSON object")
         for key in ("validity", "committed_seq"):
