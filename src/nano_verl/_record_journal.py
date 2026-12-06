@@ -83,7 +83,10 @@ def make_directory(path: Path) -> None:
         require(not path.is_symlink() and path.is_dir(), f"expected directory: {path}")
         return
     make_directory(path.parent)
-    path.mkdir()
+    try:
+        path.mkdir()
+    except FileExistsError:
+        require(not path.is_symlink() and path.is_dir(), f"expected directory: {path}")
     sync_directory(path.parent)
 
 
