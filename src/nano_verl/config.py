@@ -23,6 +23,14 @@ CONTROL_FIELDS = {
     "swanlab_mode",
     "checkpoint_every",
     "ray_address",
+    "init_timeout_s",
+    "phase_timeout_s",
+    "save_timeout_s",
+    "heartbeat_interval_s",
+    "heartbeat_timeout_s",
+    "terminate_grace_s",
+    "cleanup_timeout_s",
+    "event_limit",
 }
 
 
@@ -53,6 +61,14 @@ class TrainConfig:
     swanlab_project: str = "nano-verl"
     swanlab_mode: str = "offline"
     reward_rule: str = "numeric_answer"
+    init_timeout_s: float = 120.0
+    phase_timeout_s: float = 300.0
+    save_timeout_s: float = 120.0
+    heartbeat_interval_s: float = 2.0
+    heartbeat_timeout_s: float = 10.0
+    terminate_grace_s: float = 5.0
+    cleanup_timeout_s: float = 30.0
+    event_limit: int = 10000
 
     @classmethod
     def from_dict(cls, value: dict[str, Any]) -> TrainConfig:
@@ -73,6 +89,7 @@ class TrainConfig:
             ("max_prompt_tokens", 1, 32768),
             ("update_epochs", 1, 32),
             ("seed", 0, 2**31 - 1),
+            ("event_limit", 1, 1000000),
         ]:
             n = getattr(obj, name)
             if type(n) is not int or not low <= n <= high:
@@ -83,6 +100,13 @@ class TrainConfig:
             "timeout_seconds",
             "max_minutes",
             "gradient_clip",
+            "init_timeout_s",
+            "phase_timeout_s",
+            "save_timeout_s",
+            "heartbeat_interval_s",
+            "heartbeat_timeout_s",
+            "terminate_grace_s",
+            "cleanup_timeout_s",
         ]:
             n = getattr(obj, name)
             if (
@@ -92,6 +116,13 @@ class TrainConfig:
                 or n <= 0
             ):
                 raise ValueError(f"{name} must be a finite positive number")
+        if (
+            obj.heartbeat_interval_s >= obj.heartbeat_timeout_s
+            or obj.terminate_grace_s >= obj.cleanup_timeout_s
+        ):
+            raise ValueError(
+                "heartbeat interval and termination grace must be smaller than their timeout"
+            )
         if (
             isinstance(obj.clip_ratio, bool)
             or not isinstance(obj.clip_ratio, (float, int))
@@ -131,6 +162,10 @@ class TrainConfig:
                 raise ValueError(f"model.{name} must be a positive integer <=4096")
         if "local_files_only" in obj.model and type(obj.model["local_files_only"]) is not bool:
             raise ValueError("model.local_files_only must be boolean")
+        if obj.model.get("local_files_only", True) is not True:
+            raise ValueError(
+                "only prepared local models are supported; downloads are a separate operation"
+            )
         if "revision" in obj.model and not isinstance(obj.model["revision"], str):
             raise ValueError("model.revision must be a string")
         if obj.prompts_per_step * obj.group_size < obj.world_size:

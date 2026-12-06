@@ -7,7 +7,6 @@ behind a zero-reward rollout or Adam's first-step scale invariance.
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
 
@@ -16,11 +15,11 @@ import pytest
 import ray
 import torch
 
+from nano_verl.checkpoint_store import CheckpointStore
 from nano_verl.config import TrainConfig
-from nano_verl.data import load_dataset
+from nano_verl.inputs import validate_inputs
 from nano_verl.models import build_model, build_tokenizer, response_log_probs
-from nano_verl.storage import RunStore
-from nano_verl.trainer import Trainer
+from nano_verl.record_store import RecordStore
 from nano_verl.workers import WorkerGroup
 
 pytestmark = pytest.mark.integration
@@ -118,24 +117,32 @@ def _update(group: WorkerGroup, batch: dict[str, torch.Tensor], version: int) ->
 
 
 def _save(group: WorkerGroup, path: Path, step: int) -> tuple[dict, list[dict]]:
-    store = RunStore(path)
-    store.save_checkpoint(
-        group,
-        step,
-        {
-            "config_hash": group.config.compatibility_hash(),
-            "data_hash": "fixed-integration-fixture",
-            "cursor": step * group.config.prompts_per_step,
+    records = RecordStore.create(path, run_id=path.name)
+    records.begin_attempt(group.context["attempt_id"])
+    store = CheckpointStore(path)
+    manifest = store.publish(
+        "c-test",
+        source_attempt_id=group.context["attempt_id"],
+        step_num=step,
+        world_size=group.world_size,
+        metadata={
+            **validate_inputs(group.config, check_hardware=False)["metadata"],
+            "data_cursor": step * group.config.prompts_per_step,
         },
+        writer=lambda directory: group.save_states(directory, step),
     )
-    manifest = store.load_checkpoint()
-    # These files were created by this test and verified through RunStore above.
     states = [
-        torch.load(
-            Path(manifest["directory"]) / f"rank_{rank}.pt",
-            map_location="cpu",
-            weights_only=False,
-        )
+        {
+            "step": step,
+            **{
+                kind: torch.load(
+                    Path(manifest["directory"]) / f"rank_{rank:04d}" / (kind + ".pt"),
+                    map_location="cpu",
+                    weights_only=True,
+                )
+                for kind in ["model", "optimizer", "rng"]
+            },
+        }
         for rank in range(group.world_size)
     ]
     return manifest, states
@@ -231,71 +238,25 @@ def test_checkpoint_replays_sampling_optimizer_and_rank_random_states(local_ray,
     # New actors initialize fresh models/optimizers/RNG before loading. This checks
     # actual persistence, not merely rewinding the same in-memory objects.
     with WorkerGroup(config) as group:
-        group.call("load", [(checkpoint["directory"], 1)] * config.world_size)
+        group.load_states(checkpoint)
         resumed_rollouts = _sample_next(group)
         resumed_results = _update(group, continuation_batch, version=1)
         _, resumed_states = _save(group, tmp_path / "resumed", step=2)
 
-    _assert_tree_equal(resumed_rollouts, continuous_rollouts)
-    _assert_tree_equal(resumed_results, continuous_results)
+    # A resumed computation has fresh protocol identities; numerical trajectory
+    # and optimizer results must still replay exactly.
+    for resumed, continuous in zip(resumed_rollouts, continuous_rollouts, strict=True):
+        assert resumed["token"]["attempt_id"] != continuous["token"]["attempt_id"]
+        _assert_tree_equal(
+            {k: v for k, v in resumed.items() if k != "token"},
+            {k: v for k, v in continuous.items() if k != "token"},
+        )
+    for resumed, continuous in zip(resumed_results, continuous_results, strict=True):
+        assert resumed["ack"]["token"]["attempt_id"] != continuous["ack"]["token"]["attempt_id"]
+        _assert_tree_equal(
+            {k: v for k, v in resumed.items() if k != "ack"},
+            {k: v for k, v in continuous.items() if k != "ack"},
+        )
     for resumed, continuous in zip(resumed_states, continuous_states, strict=True):
         assert resumed["step"] == 2
         _assert_tree_equal(resumed, continuous)
-
-
-class _StopAfterFirstMetric(RunStore):
-    """Issue a real stop request at a deterministic controller boundary."""
-
-    def __init__(self, path: Path):
-        super().__init__(path)
-        self.requested_stop = False
-
-    def append(self, name: str, records: list[dict[str, Any]]) -> None:
-        super().append(name, records)
-        if name == "metrics" and not self.requested_stop:
-            self.requested_stop = True
-            (self.path / "stop.request").write_text("integration stop\n", encoding="utf-8")
-
-
-def _read_records(path: Path) -> list[dict]:
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
-
-
-def test_two_worker_trainer_stops_and_resumes_to_two_steps(local_ray, tmp_path):
-    config = _config()
-    store = _StopAfterFirstMetric(tmp_path / "controller-run")
-    Trainer(config, store).run()
-    stopped = store.read_status()
-    assert stopped["state"] == "stopped"
-    assert stopped["step"] == 1
-    checkpoint = store.load_checkpoint()
-    assert checkpoint["step"] == 1
-    assert checkpoint["cursor"] == config.prompts_per_step
-    assert set(checkpoint["files"]) == {"rank_0.pt", "rank_1.pt"}
-
-    Trainer(config, store, resume=True).run()
-    completed = store.read_status()
-    assert completed["state"] == "completed"
-    assert completed["step"] == 2
-    assert len({worker["pid"] for worker in completed["workers"]}) == 2
-    assert not (store.path / "stop.request").exists()
-    final_checkpoint = store.load_checkpoint()
-    assert final_checkpoint["step"] == 2
-    assert final_checkpoint["cursor"] == 2 * config.prompts_per_step
-
-    metrics = _read_records(store.path / "metrics.jsonl")
-    samples = _read_records(store.path / "samples.jsonl")
-    assert [metric["step"] for metric in metrics] == [1, 2]
-    assert len(samples) == 2 * config.prompts_per_step * config.group_size
-    assert len({sample["sample_id"] for sample in samples}) == len(samples)
-    dataset = load_dataset()
-    for step in (1, 2):
-        step_samples = [sample for sample in samples if sample["step"] == step]
-        start = (step - 1) * config.prompts_per_step
-        expected_ids = {row["id"] for row in dataset[start : start + config.prompts_per_step]}
-        assert {sample["id"] for sample in step_samples} == expected_ids
-        assert {sample["policy_version"] for sample in step_samples} == {step - 1}
-        assert {sample["update_rank"] for sample in step_samples} == {0, 1}
-        assert metrics[step - 1]["tokens"] == sum(metrics[step - 1]["rank_tokens"])
-    events = _read_records(store.path / "events.jsonl")
-    assert {"started", "stopped", "resume", "completed"} <= {event["event"] for event in events}

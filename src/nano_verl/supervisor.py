@@ -258,6 +258,11 @@ class Supervisor:
                     for k in ("creator", "controller", "watcher")
                     if k in value
                 ]
+                + [
+                    ProcessIdentity(**item["identity"])
+                    for item in value["processes"].values()
+                    if item["kind"] == "ray-host"
+                ]
             ):
                 raise SupervisorError("process is outside this Attempt's owned process tree")
             record = {"identity": asdict(identity), "kind": kind}
@@ -269,14 +274,36 @@ class Supervisor:
         self._change(update)
         return identity
 
-    def register_ray(self, *, address: str, namespace: str):
+    def register_ray(self, *, address: str, namespace: str, owned=False, token_path=None):
         def update(value):
-            new = {"address": address, "namespace": namespace}
+            if owned and not any(
+                r["kind"] == "ray-host" and r["identity"]["pid"] == os.getpid()
+                for r in value["processes"].values()
+            ):
+                raise SupervisorError("only the registered Ray host may claim cluster ownership")
+            new = {
+                "address": address,
+                "namespace": namespace,
+                "owned": owned,
+                "token_path": token_path,
+            }
             if value["ray"] is not None and value["ray"] != new:
                 raise SupervisorError("Ray context cannot be replaced")
             value["ray"] = new
 
         self._change(update)
+
+    def bind_records(self, run_dir):
+        from nano_verl.record_store import RecordStore
+
+        store = RecordStore(run_dir)
+        state = self.read()
+        if (
+            store.run_id != state["run_id"]
+            or not store.query("attempts", attempt=state["attempt_id"])["records"]
+        ):
+            raise SupervisorError("record store does not contain this Run/Attempt")
+        self._change(lambda value: value.update(run_store=str(store.path)))
 
     def register_actor(self, name: str, actor_id: str):
         def update(value):
@@ -305,8 +332,22 @@ class Supervisor:
 
         def update(value):
             request = {"state": state, "reason": reason}
+            if value["state"] == "finished":
+                if state == value.get("result"):
+                    return
+                raise SupervisorError("Attempt is already terminal")
             if value["request"] is not None and value["request"] != request:
-                raise SupervisorError("conflicting finish request")
+                if state == "failed" and value["request"]["state"] == "failed":
+                    additional = value.setdefault("additional_errors", [])
+                    if reason not in additional and len(additional) < 16:
+                        additional.append(reason)
+                    return
+                if (
+                    state != "failed"
+                    or value["request"]["state"] == "failed"
+                    or value["state"] == "finished"
+                ):
+                    raise SupervisorError("conflicting finish request")
             value["request"] = request
 
         self._change(update)
@@ -330,6 +371,11 @@ class Supervisor:
 
 def _ray_cleanup(supervisor: Supervisor):
     os.environ["RAY_ENABLE_UV_RUN_RUNTIME_ENV"] = "0"
+    context = supervisor.read()["ray"]
+    if context and context.get("token_path"):
+        os.environ.pop("RAY_AUTH_TOKEN", None)
+        os.environ["RAY_AUTH_TOKEN_PATH"] = context["token_path"]
+        os.environ["RAY_AUTH_MODE"] = "token"
     import ray
     from ray.util.placement_group import (
         PlacementGroup,
@@ -379,7 +425,7 @@ def _cleanup(supervisor: Supervisor, reason: str | None, terminal: str):
         v["timing"].update(t_detect=started, t_terminate=time.monotonic())
 
     supervisor._change(begin)
-    outcomes, term_sent, kill_sent = {}, set(), set()
+    outcomes, term_sent, kill_sent = {}, {}, set()
     ray_process = None
     ray_log = None
     if value["ray"] and (value["actors"] or value["placements"]):
@@ -401,29 +447,84 @@ def _cleanup(supervisor: Supervisor, reason: str | None, terminal: str):
     try:
         while True:
             value = supervisor.read()
+            # A private runtime may be halfway through startup when its owner
+            # fails. Capture only descendants of the registered private host.
+            hosts = [
+                ProcessIdentity(**r["identity"])
+                for r in value["processes"].values()
+                if r["kind"] == "ray-host"
+            ]
+            if hosts:
+                known = {r["identity"]["pid"] for r in value["processes"].values()}
+                additions = {}
+                for path in Path("/proc").iterdir():
+                    if not path.name.isdigit() or int(path.name) in known:
+                        continue
+                    try:
+                        identity = ProcessIdentity.capture(int(path.name))
+                        if identity.uid == os.getuid() and identity.descends_from(hosts):
+                            additions[f"ray-service-{identity.pid}-{identity.start_ticks}"] = {
+                                "identity": asdict(identity),
+                                "kind": "ray-service",
+                            }
+                    except (OSError, ValueError):
+                        continue
+                if additions:
+                    value = supervisor._change(
+                        lambda v, additions=additions: v["processes"].update(additions)
+                    )
             resources = dict(value["processes"])
             if value["controller_owned"]:
                 resources["controller"] = {"identity": value["controller"], "kind": "controller"}
             now = time.monotonic()
+            helper_budget = max(
+                0.1, min(10.0, policy.cleanup_timeout_s - policy.terminate_grace_s - 0.1)
+            )
+            if (
+                ray_process is not None
+                and ray_process.poll() is None
+                and now - started >= helper_budget
+            ):
+                ray_process.kill()
+                ray_process.wait(timeout=1)
+                supervisor._change(
+                    lambda v: v.update(
+                        ray_cleanup_warning="Ray cleanup helper exceeded its bounded budget; see ray-cleanup.log"
+                    )
+                )
+            ray_finished = ray_process is None or ray_process.poll() is not None
             for key, entry in resources.items():
                 identity = ProcessIdentity(**entry["identity"])
                 status = identity.status()
-                normal_controller = key == "controller" and terminal in {"completed", "stopped"}
-                if status == "running" and not normal_controller:
+                requested_failure = bool(value["request"] and value["request"]["state"] == "failed")
+                normal_controller = (
+                    key == "controller"
+                    and terminal in {"completed", "stopped"}
+                    and not requested_failure
+                )
+                waiting_for_ray = entry["kind"] in {"ray-host", "ray-service"} and not ray_finished
+                if status == "running" and not normal_controller and not waiting_for_ray:
                     if key not in term_sent:
                         status = identity.send_signal(signal.SIGTERM)
-                        term_sent.add(key)
-                    if now - started >= policy.terminate_grace_s and key not in kill_sent:
+                        term_sent[key] = now
+                    if now - term_sent[key] >= policy.terminate_grace_s and key not in kill_sent:
                         status = identity.send_signal(signal.SIGKILL)
                         kill_sent.add(key)
                     if status == "sent":
                         status = identity.status()
                 outcomes[key] = status
-            ray_done = ray_process is None or ray_process.poll() == 0
+            private_runtime = bool(hosts)
+            ray_done = (
+                ray_process is None or ray_process.poll() == 0 or (private_runtime and ray_finished)
+            )
             if all(state == "exited" for state in outcomes.values()) and ray_done:
                 success = True
                 break
-            if ray_process is not None and ray_process.poll() not in (None, 0):
+            if (
+                ray_process is not None
+                and ray_process.poll() not in (None, 0)
+                and not private_runtime
+            ):
                 outcomes["ray"] = "cleanup_error; see ray-cleanup.log"
                 break
             if not any(state == "running" for state in outcomes.values()) and ray_done:
@@ -442,11 +543,50 @@ def _cleanup(supervisor: Supervisor, reason: str | None, terminal: str):
 
     def end(v):
         nonlocal success
+        requested_failure = bool(v["request"] and v["request"]["state"] == "failed")
+        final_terminal = "failed" if requested_failure else terminal
+        final_reason = reason or (v["request"]["reason"] if requested_failure else None)
         # Registration and final release share the same lock: a late resource
         # cannot be omitted from a successful cleanup report.
         for key, resource in v["processes"].items():
             outcomes[key] = ProcessIdentity(**resource["identity"]).status()
         success = success and all(state == "exited" for state in outcomes.values())
+        if v.get("run_store"):
+            try:
+                from nano_verl.record_store import RecordStore
+
+                records = RecordStore(v["run_store"])
+                attempt = records.query("attempts", attempt=v["attempt_id"])["records"][0]
+                final_state = final_terminal if success else "failed"
+                failure = final_reason or ("resource cleanup failed" if not success else None)
+                records.append_event(
+                    v["attempt_id"],
+                    "cleanup_finished",
+                    details={
+                        "cleanup_status": "succeeded" if success else "failed",
+                        "outcomes": outcomes,
+                        "reason": failure,
+                        "timing": v["timing"],
+                    },
+                )
+                if attempt["state"] == "open":
+                    records.finish_attempt(v["attempt_id"], final_state, reason=failure)
+                status_path = Path(v["run_store"]) / "status.json"
+                status = json.loads(status_path.read_text()) if status_path.exists() else {}
+                if status.get("attempt_id") not in (None, v["attempt_id"]):
+                    raise SupervisorError("status belongs to a different Attempt")
+                status.update(
+                    state=final_state,
+                    phase="idle" if success and final_state != "failed" else "failed",
+                    cleanup_status="succeeded" if success else "failed",
+                    error=failure,
+                    step=records.summary()["completed_step"],
+                    updated_at=time.time(),
+                )
+                write_json(status_path, status)
+            except Exception as error:
+                success = False
+                outcomes["finalization"] = f"{type(error).__name__}: {error}"
         if success:
             owned = json.loads(marker.read_text())
             if marker.is_symlink() or owned.get("nonce") != supervisor.nonce:
@@ -457,7 +597,8 @@ def _cleanup(supervisor: Supervisor, reason: str | None, terminal: str):
                 fsync_directory(marker.parent)
         v.update(
             state="finished",
-            result=terminal if success else "failed",
+            result=final_terminal if success else "failed",
+            reason=final_reason,
             cleanup_status="succeeded" if success else "failed",
             outcomes=outcomes,
         )
@@ -484,6 +625,13 @@ def watch(supervisor: Supervisor):
         if status != "running":
             _cleanup(supervisor, f"controller_{status}", "failed")
             return
+        for resource_id, resource in value["processes"].items():
+            if resource["kind"] not in {"worker", "ray-worker", "ray-host"}:
+                continue
+            resource_state = ProcessIdentity(**resource["identity"]).status()
+            if resource_state != "running":
+                _cleanup(supervisor, f"{resource['kind']}_{resource_state}:{resource_id}", "failed")
+                return
         if value["heartbeat_seq"] != last_seq:
             last_seq, last_heartbeat = value["heartbeat_seq"], now
         if now - last_heartbeat >= policy.heartbeat_timeout_s:

@@ -31,7 +31,7 @@ async function listRuns() {
     const name = el("span", run.run_id, "run-id");
     const badge = el("span", states[run.state] || run.state || "未启动", `badge ${Object.hasOwn(states,run.state) ? run.state : ""}`);
     const button = el("button", "查看", "secondary"); button.addEventListener("click", () => selectRun(run.run_id));
-    const date = run.created_at ? new Date(run.created_at).toLocaleString() : "—";
+    const date = run.created_at ? new Date(typeof run.created_at === "number" ? run.created_at * 1000 : run.created_at).toLocaleString() : "—";
     body.append(row([name,badge,`${run.step || 0} / ${run.total_steps || "—"}`,run.phase,date,button]));
   }
 }
@@ -59,10 +59,10 @@ async function detail() {
   $("#metrics-body").replaceChildren(...[...lastMetrics].reverse().slice(0,20).map(item => row([item.step,pretty(item.reward_mean),pretty(item.loss),item.tokens,pretty(item.step_seconds)])));
   if (view === "running") drawCharts();
   $("#saved-config").textContent = JSON.stringify(data.config,null,2);
-  $("#samples-body").replaceChildren(...[...sampleData.samples].reverse().map(item => row([`${item.step} / ${item.rank}`,`${item.group_id} / ${item.sample_id}`,item.prompt,item.response,`${pretty(item.reward)} / ${pretty(item.advantage)}`,item.policy_version])));
+  $("#samples-body").replaceChildren(...[...sampleData.samples].reverse().map(item => row([`${item.step_num} / ${item.rollout_rank}`,`${item.group_id} / ${item.sample_id}`,item.prompt,item.response,`${pretty(item.reward)} / ${pretty(item.advantage)}`,item.sampling_version])));
   const checkpoints = checkpointData.checkpoints;
   $("#empty-checkpoints").hidden = checkpoints.length > 0;
-  $("#checkpoints").replaceChildren(...checkpoints.map(item => { const li = el("li"); li.append(el("code",item.name)); if (item.manifest.step !== undefined) li.append(el("span",` · 第 ${item.manifest.step} 步`)); return li; }));
+  $("#checkpoints").replaceChildren(...checkpoints.map(item => { const li = el("li"); li.append(el("code",item.checkpoint_id)); if (item.step_num !== undefined) li.append(el("span",` · 第 ${item.step_num} 步`)); return li; }));
   $("#resume").disabled = !terminal.has(status.state) || !checkpoints.length;
   $("#export").href = `${base}/export`; $("#export").setAttribute("aria-disabled","false");
 }
@@ -95,8 +95,8 @@ $("#refresh").addEventListener("click",()=>refresh().catch(error=>message(error.
 $("#config-form").addEventListener("input",()=>$("#validation").textContent="");
 $("#validate").addEventListener("click",async()=>{if(!$("#config-form").reportValidity())return;try{await api("/api/validate",{method:"POST",body:JSON.stringify({config:configFromForm()})});$("#validation").textContent="配置检查通过";message("");}catch(error){message(error.message,true);}});
 $("#config-form").addEventListener("submit",async(event)=>{event.preventDefault();$("#launch").disabled=true;try{const data=await api("/api/runs",{method:"POST",body:JSON.stringify({config:configFromForm()})});selectRun(data.run_id);}catch(error){message(error.message,true);}finally{$("#launch").disabled=false;}});
-$("#stop").addEventListener("click",async()=>{if(!selected)return;$("#stop").disabled=true;try{await api(`/api/runs/${encodeURIComponent(selected)}/stop`,{method:"POST"});message("停止请求已保存，训练将在安全边界结束。当前阶段可能需要一段时间完成。");}catch(error){message(error.message,true);}});
-$("#resume-form").addEventListener("submit",async(event)=>{event.preventDefault();if(!selected)return;$("#resume").disabled=true;try{await api(`/api/runs/${encodeURIComponent(selected)}/resume`,{method:"POST",body:JSON.stringify({steps:Number(new FormData(event.target).get("resume_steps"))})});show("running");message("恢复请求已提交。开始更新后，进度会自动刷新。");}catch(error){message(error.message,true);}});
+$("#stop").addEventListener("click",async()=>{if(!selected)return;$("#stop").disabled=true;try{await api(`/api/runs/${encodeURIComponent(selected)}/stop`,{method:"POST",body:"{}"});message("停止请求已保存，训练将在安全边界结束。当前阶段可能需要一段时间完成。");}catch(error){message(error.message,true);}});
+$("#resume-form").addEventListener("submit",async(event)=>{event.preventDefault();if(!selected)return;$("#resume").disabled=true;try{const steps=Number(new FormData(event.target).get("resume_steps"));const base=`/api/runs/${encodeURIComponent(selected)}`;const plan=await api(`${base}/preflight`,{method:"POST",body:JSON.stringify({steps})});if(!plan.valid)throw new Error(JSON.stringify(plan.errors));if(!window.confirm(`恢复来源：${plan.source_attempt_id} / Step ${plan.recoverable_step}\n将从 Step ${plan.replay_from} 重做至 ${steps}。旧历史保留，创建新 Attempt。确认恢复？`))return;await api(`${base}/resume`,{method:"POST",body:JSON.stringify({steps,checkpoint_id:plan.checkpoint_id,confirmed:true,confirmation_token:plan.confirmation_token})});show("running");message("恢复请求已提交。开始更新后，进度会自动刷新。");}catch(error){message(error.message,true);}});
 window.addEventListener("resize",()=>{if(view==="running")drawCharts();});
 api("/api/csrf").then(data=>{token=data.token;return refresh();}).catch(error=>message(error.message,true));
 setInterval(()=>{if(document.visibilityState==="visible")refresh().catch(error=>message(error.message,true));},2500);
