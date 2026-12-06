@@ -14,7 +14,8 @@ import torch.nn.functional as F
 
 from nano_verl.algorithms import group_advantages
 from nano_verl.config import TrainConfig
-from nano_verl.data import load_dataset, reward_answer
+from nano_verl.data import load_dataset
+from nano_verl.rewards import reward_rule
 from nano_verl.storage import RunStore, atomic_json
 from nano_verl.workers import WorkerGroup
 
@@ -38,7 +39,7 @@ def partition_indices(lengths: list[int], world_size: int, balance: str) -> list
 
 
 def merge_rollouts(
-    outputs: list[dict[str, Any]], version: int
+    outputs: list[dict[str, Any]], version: int, *, reward_name: str = "numeric_answer"
 ) -> tuple[dict[str, torch.Tensor], list[dict[str, Any]]]:
     if not outputs or any(o["policy_version"] != version for o in outputs):
         raise ValueError("rollout policy version mismatch")
@@ -47,6 +48,7 @@ def merge_rollouts(
         k: [] for k in ("input_ids", "attention_mask", "response_mask", "old_log_probs")
     }
     rows: list[dict[str, Any]] = []
+    scorer = reward_rule(reward_name)
     for output in outputs:
         if len(output["responses"]) != len(output["rows"]):
             raise ValueError("rollout response count mismatch")
@@ -62,7 +64,7 @@ def merge_rollouts(
                     "response": response,
                     "rank": output["rank"],
                     "policy_version": version,
-                    "reward": reward_answer(response, row["answer"]),
+                    "reward": scorer(response, row["answer"]),
                 }
             )
     ids = [r["sample_id"] for r in rows]
@@ -123,7 +125,7 @@ class Trainer:
 
     def _run_locked(self) -> None:
         cfg, store = self.config, self.store
-        dataset = load_dataset(cfg.data_path)
+        dataset = load_dataset(cfg.data_path, numeric_answers=cfg.reward_rule != "exact_match")
         data_hash = hashlib.sha256(json.dumps(dataset, sort_keys=True).encode()).hexdigest()
         metadata = {"config_hash": cfg.compatibility_hash(), "data_hash": data_hash}
         step, cursor = 0, 0
@@ -194,7 +196,7 @@ class Trainer:
                 outputs = group.call("rollout", [(shard, step) for shard in shards])
                 rollout_seconds = time.perf_counter() - started
                 store.status(phase="reward_and_advantage")
-                data, traces = merge_rollouts(outputs, step)
+                data, traces = merge_rollouts(outputs, step, reward_name=cfg.reward_rule)
                 global_tokens = int(data["response_mask"].sum())
                 lengths = data["attention_mask"].sum(dim=1).tolist()
                 partitions = partition_indices(lengths, cfg.world_size, cfg.balance)

@@ -247,6 +247,7 @@ def generate_rollout(
         "attention_mask": attention_mask,
         "response_mask": response_mask,
         "responses": responses,
+        "prompt_lengths": prompt_lengths,
     }
 
 
