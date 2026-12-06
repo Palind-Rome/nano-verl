@@ -74,7 +74,7 @@ function connection(ok) {
   } else wasOffline = true;
   $("#connection").classList.toggle("offline", !ok);
   $("#connection").textContent =
-    `${ok ? "已连接本机记录服务" : "连接中断，页面保留上次记录；训练独立运行"} · 最近成功读取：${lastSuccess ? lastSuccess.toLocaleString() : "尚未读取"} · 记录更新时间：${timeText(lastRecordUpdate)}`;
+    `${ok ? "已连接本机记录服务" : "连接中断，页面保留上次记录，训练独立运行"} · 最近成功读取：${lastSuccess ? lastSuccess.toLocaleString() : "尚未读取"} · 记录更新时间：${timeText(lastRecordUpdate)}`;
 }
 async function syncToken() {
   const response = await fetch("/api/csrf");
@@ -92,9 +92,9 @@ async function api(path, options = {}) {
         ...options.headers,
       },
     });
-  } catch (error) {
+  } catch {
     connection(false);
-    throw error;
+    throw new Error("连接中断，页面保留上次记录，训练独立运行。");
   }
   connection(true);
   const data = await response.json();
@@ -438,7 +438,7 @@ function eventGap(page = null) {
     ...warnings,
   ]
     .filter(Boolean)
-    .join("；");
+    .join("，");
 }
 async function loadTrace(next = false) {
   if (!selected || runData?.status.legacy) return;
