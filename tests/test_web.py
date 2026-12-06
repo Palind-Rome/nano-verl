@@ -8,6 +8,7 @@ import zipfile
 import pytest
 from fastapi.testclient import TestClient
 
+from nano_verl.cli import main
 from nano_verl.record_store import RecordStore
 from nano_verl.web import create_app
 
@@ -96,12 +97,10 @@ def test_same_snapshot_query_paging_and_export(console):
     assert page["records"][0]["response"].startswith("<script>")
     assert client.get("/api/runs/saved/samples?limit=0").status_code == 422
     assert (
-        client.get("/api/runs/saved/samples", params={"request_id": "rollout-1"}).status_code
-        == 422
+        client.get("/api/runs/saved/samples", params={"request_id": "rollout-1"}).status_code == 422
     )
     assert (
-        client.get("/api/runs/saved/events", params={"request_id": "rollout-1"}).status_code
-        == 200
+        client.get("/api/runs/saved/events", params={"request_id": "rollout-1"}).status_code == 200
     )
     assert client.get("/api/runs/saved/attempts").json()["records"][0]["state"] == "completed"
     response = client.get("/api/runs/saved/export", params={"snapshot_id": expected["snapshot_id"]})
@@ -182,3 +181,128 @@ def test_real_http_launch_stop_preflight_confirm_and_reconnect(console):
         assert status["cleanup_status"] == "succeeded"
         page = reconnected.get(f"/api/runs/{run}/samples").json()
         assert page["records"] == service.trace(run)["records"]
+
+
+@pytest.mark.integration
+def test_real_trace_events_and_same_sample_cli_json(console, capsys):
+    client, service = console
+    cfg = {
+        "model": {"kind": "tiny", "hidden_size": 8},
+        "world_size": 2,
+        "steps": 2,
+        "prompts_per_step": 2,
+        "group_size": 2,
+        "max_new_tokens": 4,
+        "checkpoint_every": 1,
+    }
+    response = client.post("/api/runs", json={"config": cfg})
+    assert response.status_code == 201, response.text
+    run = response.json()["run_id"]
+    done = service.wait(run, 240)
+    assert done["state"] == "completed" and done["cleanup_status"] == "succeeded"
+    attempt = done["attempt_id"]
+
+    events = client.get(
+        f"/api/runs/{run}/events",
+        params={"attempt": attempt, "step_num": 1, "limit": 1000},
+    ).json()
+    stages = [
+        row
+        for row in events["records"]
+        if row.get("event") in {"stage_enter", "stage_exit", "fail"}
+    ]
+    assert stages
+    for row in stages:
+        details = row["details"]
+        assert details["stage"] and details["process_id"] > 0
+        assert details["local_seq"] >= 1 and details["monotonic_ns"] > 0
+        assert details["rank"] is None or details["rank"] in {0, 1}
+        assert "request_id" in details
+    assert any(
+        row["details"].get("duration_s") is not None
+        for row in stages
+        if row["event"] != "stage_enter"
+    )
+
+    request_id = next(
+        row["details"]["request_id"]
+        for row in stages
+        if row["details"].get("stage") == "rollout" and row["details"].get("request_id")
+    )
+    filtered = client.get(
+        f"/api/runs/{run}/events",
+        params={
+            "attempt": attempt,
+            "step_num": 1,
+            "request_id": request_id,
+            "snapshot_id": events["snapshot_id"],
+            "limit": 1000,
+        },
+    ).json()
+    assert filtered["records"]
+    assert {row["details"]["request_id"] for row in filtered["records"]} == {request_id}
+    assert {
+        row["details"]["rank"] for row in filtered["records"] if row["details"]["rank"] is not None
+    } == {0, 1}
+
+    samples = client.get(
+        f"/api/runs/{run}/samples",
+        params={"attempt": attempt, "step_num": 1, "limit": 1000},
+    ).json()
+    sample = samples["records"][0]
+    same_sample = client.get(
+        f"/api/runs/{run}/samples",
+        params={
+            "attempt": attempt,
+            "step_num": 1,
+            "group_id": sample["group_id"],
+            "sample_id": sample["sample_id"],
+            "snapshot_id": samples["snapshot_id"],
+            "limit": 1000,
+        },
+    ).json()
+    assert (
+        main(
+            [
+                "trace",
+                "--run-dir",
+                str(service.path(run)),
+                "--attempt",
+                attempt,
+                "--step",
+                "1",
+                "--group",
+                sample["group_id"],
+                "--sample",
+                sample["sample_id"],
+                "--snapshot",
+                samples["snapshot_id"],
+                "--json",
+            ]
+        )
+        == 0
+    )
+    assert json.loads(capsys.readouterr().out)["records"] == same_sample["records"]
+
+    assert (
+        main(
+            [
+                "trace",
+                "--run-dir",
+                str(service.path(run)),
+                "--kind",
+                "events",
+                "--attempt",
+                attempt,
+                "--step",
+                "1",
+                "--request",
+                request_id,
+                "--snapshot",
+                filtered["snapshot_id"],
+                "--json",
+            ]
+        )
+        == 0
+    )
+    assert json.loads(capsys.readouterr().out)["records"] == filtered["records"]
