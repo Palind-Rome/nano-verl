@@ -133,6 +133,31 @@ function selectRun(id, destination = "running") {
   localStorage.setItem("nano-verl-run", id);
   runData = null;
   resetTrace();
+  lastMetrics = [];
+  samplePage = null;
+  for (const selector of [
+    "#samples-body",
+    "#events-body",
+    "#metrics-body",
+    "#group-body",
+    "#token-body",
+    "#checkpoint-choice",
+  ])
+    $(selector).replaceChildren();
+  for (const selector of [
+    "#stop",
+    "#resume",
+    "#confirm-resume",
+    "#trace-next",
+    "#events-next",
+  ])
+    $(selector).disabled = true;
+  $("#trace-snapshot").textContent = "等待所选实验的记录";
+  $("#trace-count").textContent = "";
+  $("#trace-missing").hidden = true;
+  $("#reward").textContent = "—";
+  for (const label of document.querySelectorAll(".selected-run"))
+    label.textContent = id;
   resumePlan = null;
   derived = null;
   eventCursor = null;
@@ -142,6 +167,7 @@ function selectRun(id, destination = "running") {
   $("#trace-sample").value = "";
   $("#attempt-choice").replaceChildren(new Option("当前有效轨迹", "current"));
   $("#include-uncommitted").checked = false;
+  $("#include-uncommitted").disabled = true;
   $("#preflight-panel").hidden = true;
   $("#derive-result").hidden = true;
   message("");

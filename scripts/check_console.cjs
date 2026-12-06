@@ -47,7 +47,25 @@ const packet = (records) => ({
             let data;
             if (url.pathname === "/api/csrf") data = { token: "design-only" };
             else if (url.pathname === "/api/runs")
-                data = { runs: [fixture.status] };
+                data = {
+                    runs: [
+                        fixture.status,
+                        {
+                            run_id: "legacy",
+                            state: "legacy_read_only",
+                            legacy: true,
+                        },
+                    ],
+                };
+            else if (url.pathname === "/api/runs/legacy")
+                data = {
+                    status: {
+                        run_id: "legacy",
+                        state: "legacy_read_only",
+                        legacy: true,
+                    },
+                    config: {},
+                };
             else if (url.pathname === "/api/runs/r1")
                 data = {
                     status: fixture.status,
@@ -105,7 +123,7 @@ const packet = (records) => ({
             });
         });
         await page.goto(base);
-        await page.locator("#runs-body button").click();
+        await page.locator("#runs-body button").first().click();
         await page.locator("#tab-results").click();
         await page
             .locator("#samples-body tr")
@@ -173,6 +191,19 @@ const packet = (records) => ({
             ),
             true,
         );
+        await page.locator("#trace-sample").fill("");
+        await page.locator("#trace-form button").click();
+        await page.locator("#samples-body tr").first().waitFor();
+        await page.locator("#tab-list").click();
+        await page
+            .locator("#runs-body tr")
+            .filter({ hasText: "legacy" })
+            .getByRole("button")
+            .click();
+        await page.locator("#state").filter({ hasText: "旧格式" }).waitFor();
+        await page.locator("#tab-results").click();
+        assert.equal(await page.locator("#samples-body tr").count(), 0);
+        assert.equal(await page.locator("#resume").isDisabled(), true);
         assert.deepEqual(errors, []);
         console.log(
             JSON.stringify({
@@ -185,6 +216,7 @@ const packet = (records) => ({
                     "failed preflight disabled",
                     "record missing",
                     "mobile width",
+                    "Run switch clears stale samples",
                 ],
                 screenshots: [
                     "console-design-s3.png",
