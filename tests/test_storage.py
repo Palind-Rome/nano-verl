@@ -36,11 +36,15 @@ def test_export_is_fixed_snapshot_and_excludes_secrets_and_weights(tmp_path):
             "metrics.jsonl",
             "events.jsonl",
             "attempts.jsonl",
+            "checkpoints.jsonl",
             "journal.jsonl",
         }
         rows = [json.loads(line) for line in archive.read("samples.jsonl").splitlines()]
         assert [r["step_num"] for r in rows] == [1]
-        assert json.loads(archive.read("export.json"))["snapshot"]["completed_step"] == 1
+        manifest = json.loads(archive.read("export.json"))
+        assert manifest["snapshot"]["completed_step"] == 1
+        assert manifest["export_schema_version"] == 2
+        assert manifest["checkpoints"] == {"count": 0, "cutoff": "record-journal"}
         assert not any(b"SECRET" in archive.read(name) for name in archive.namelist())
     with pytest.raises(FileExistsError):
         export_run(path, target)
