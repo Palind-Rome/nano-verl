@@ -39,9 +39,12 @@ def parser():
     for name in ["status", "stop", "checkpoints"]:
         commands.add_parser(name).add_argument("--run-dir", required=True)
     trace = commands.add_parser("trace", help="query the same snapshot and fields as Web")
-    trace.add_argument("--run-dir", required=True)
+    trace.add_argument("--run-dir")
+    trace.add_argument("--archive", help="read one fixed export ZIP without a Run")
     trace.add_argument(
-        "--kind", choices=["samples", "metrics", "events", "attempts"], default="samples"
+        "--kind",
+        choices=["samples", "metrics", "events", "attempts", "checkpoints"],
+        default="samples",
     )
     trace.add_argument("--attempt", default="current")
     trace.add_argument("--step", type=int)
@@ -91,6 +94,36 @@ def main(argv=None):
                 raise ValueError("port must be between 1024 and 65535")
             uvicorn.run(create_app(Path(args.root)), host="127.0.0.1", port=args.port)
             return 0
+        if args.command == "trace" and args.archive:
+            if args.run_dir:
+                raise ValueError("trace accepts exactly one of --run-dir or --archive")
+            from nano_verl.query import ArchiveQuery
+
+            result = ArchiveQuery(args.archive).page(
+                args.kind,
+                attempt=args.attempt,
+                step_num=args.step,
+                group_id=args.group,
+                sample_id=args.sample,
+                request_id=args.request,
+                snapshot_id=args.snapshot,
+                limit=args.limit,
+                cursor=args.cursor,
+                include_uncommitted=args.include_uncommitted,
+            )
+            if not args.json:
+                print(
+                    f"Snapshot {result['snapshot_id']} · {result['validity']} · {len(result['records'])} records"
+                )
+                for record in result["records"]:
+                    print(json.dumps(record, ensure_ascii=False, indent=2))
+                if result["missing_reason"]:
+                    print("Missing:", result["missing_reason"])
+                if result["next_cursor"]:
+                    print("Next cursor:", result["next_cursor"])
+                return 0
+            print(json.dumps(result, ensure_ascii=False, allow_nan=False), flush=True)
+            return 0
         if args.command == "validate":
             from nano_verl.inputs import validate_inputs
 
@@ -109,6 +142,8 @@ def main(argv=None):
             else:
                 result = app.start(TrainConfig.load(args.config), run_id=args.run_id)
         else:
+            if not args.run_dir:
+                raise ValueError("trace requires --run-dir or --archive")
             path = Path(args.run_dir).expanduser().absolute()
             app = Application(path.parent)
             run = path.name
@@ -132,19 +167,34 @@ def main(argv=None):
 
                 result = CheckpointStore(app.path(run)).catalog()
             elif args.command == "trace":
-                result = app.query(
-                    run,
-                    args.kind,
-                    attempt=args.attempt,
-                    step_num=args.step,
-                    group_id=args.group,
-                    sample_id=args.sample,
-                    request_id=args.request,
-                    limit=args.limit,
-                    cursor=args.cursor,
-                    snapshot_id=args.snapshot,
-                    include_uncommitted=args.include_uncommitted,
-                )
+                if args.kind == "checkpoints":
+                    from nano_verl.checkpoint_store import CheckpointStore
+
+                    rows = CheckpointStore(app.path(run)).catalog()
+                    result = {
+                        "schema_version": 2,
+                        "run_id": run,
+                        "snapshot_id": None,
+                        "records": rows,
+                        "next_cursor": None,
+                        "validity": "current",
+                        "missing_reason": None if rows else "record_not_found",
+                        "warnings": [],
+                    }
+                else:
+                    result = app.query(
+                        run,
+                        args.kind,
+                        attempt=args.attempt,
+                        step_num=args.step,
+                        group_id=args.group,
+                        sample_id=args.sample,
+                        request_id=args.request,
+                        limit=args.limit,
+                        cursor=args.cursor,
+                        snapshot_id=args.snapshot,
+                        include_uncommitted=args.include_uncommitted,
+                    )
                 if not args.json:
                     print(
                         f"Snapshot {result['snapshot_id']} · {result['validity']} · {len(result['records'])} records"
