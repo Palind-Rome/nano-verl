@@ -1,0 +1,41 @@
+"""Explicit synthetic scale fixture, not training evidence."""
+import json,time,statistics,platform,concurrent.futures,random
+from pathlib import Path
+from nano_verl.record_store import RecordStore
+from nano_verl.application import Application
+ROOT=Path('.local/query-scale').resolve()
+ROOT.mkdir(exist_ok=True)
+def create(index):
+    path=ROOT/f'perf-{index:03d}'
+    if (path/'done').exists():return
+    if path.exists():raise RuntimeError('partial fixture requires explicit new root')
+    records=RecordStore.create(path,run_id=path.name)
+    records.begin_attempt('fixture-A0',metadata={'evidence_kind':'synthetic-performance-fixture'})
+    rows=[{'sample_id':f'S{s}','group_id':'G0','prompt_id':'P0','record_status':'complete','missing_fields':[],
+           'token_ids':[1,10,20,0],'attention_mask':[1,1,1,0],'response_mask':[0,0,1,0],'old_logprob':[None,None,-0.69,None],
+           'reward':float(s<2),'advantage':1.0 if s<2 else -1.0,'group_mean':0.5,'group_std':0.5,'rollout_rank':s//2,'update_rank':s%2,
+           'sample_valid_tokens':1,'rank_valid_tokens':2,'global_valid_tokens':4,'world_size':2} for s in range(4)]
+    for step in range(1,1001):
+        records.prepare_step('fixture-A0',step,samples=[{**r,'sampling_version':step-1} for r in rows],metrics={'loss':0.1,'step':step})
+        records.commit_step('fixture-A0',step,evidence={'fixture':True})
+    records.finish_attempt('fixture-A0','completed')
+    (path/'status.json').write_text(json.dumps({'state':'completed','step':1000,'created_at':index,'fixture':True}))
+    (path/'done').write_text('synthetic fixture\n')
+start=time.time()
+with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+    for n,_ in enumerate(pool.map(create,range(100)),1):
+        if n%10==0:print('fixture_runs',n,'elapsed_s',round(time.time()-start,2),flush=True)
+app=Application(ROOT)
+random.seed(42)
+for _ in range(20):RecordStore(ROOT/f'perf-{random.randrange(100):03d}').query(step_num=random.randrange(1,1001),limit=50)
+queries=[]
+for _ in range(500):
+    index=random.randrange(100);step=random.randrange(1,1001)
+    begin=time.perf_counter();page=RecordStore(ROOT/f'perf-{index:03d}').query(step_num=step,limit=50);queries.append(time.perf_counter()-begin)
+    assert len(page['records'])==4
+listing=[]
+for _ in range(20):
+    begin=time.perf_counter();runs=app.list_runs();listing.append(time.perf_counter()-begin);assert len(runs)==100
+result={'kind':'synthetic-performance-probe','runs':100,'steps_per_run':1000,'samples_per_step':4,'requests':500,'warmup':20,'concurrency':1,
+        'query_p95_s':sorted(queries)[474],'query_max_s':max(queries),'listing_p95_s':sorted(listing)[18],'fixture_build_s':time.time()-start,'python':platform.python_version()}
+Path('.local/test-results/perf-probe.json').write_text(json.dumps(result,indent=2));print(json.dumps(result),flush=True)

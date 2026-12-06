@@ -1,79 +1,589 @@
 <!doctype html>
 <html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>nano-verl · 实验控制台</title>
-  <link rel="stylesheet" href="/assets/style.css">
-  <script src="/assets/app.js" defer></script>
-</head>
-<body>
-  <header class="masthead">
-    <a class="brand" href="/">nano-verl<span>轻量分布式强化学习</span></a>
-    <div class="local"><i></i> 本地实验控制台</div>
-  </header>
-  <main>
-    <div class="heading"><div><p class="eyebrow">EXPERIMENT WORKSPACE</p><h1>从配置到可复现的训练记录</h1><p class="muted">查看训练阶段、样本与策略版本，追踪每一次分布式更新。</p></div><button id="refresh" class="secondary">刷新</button></div>
-    <nav class="tabs" role="tablist" aria-label="实验工作区">
-      <button id="tab-list" role="tab" aria-controls="view-list" aria-selected="true" data-view="list">01 实验列表</button>
-      <button id="tab-create" role="tab" aria-controls="view-create" aria-selected="false" data-view="create">02 配置实验</button>
-      <button id="tab-running" role="tab" aria-controls="view-running" aria-selected="false" data-view="running">03 训练过程</button>
-      <button id="tab-results" role="tab" aria-controls="view-results" aria-selected="false" data-view="results">04 结果与恢复</button>
-    </nav>
-    <p id="notice" class="notice" role="status" hidden></p>
-    <section id="view-list" class="view" role="tabpanel" aria-labelledby="tab-list">
-      <div class="section-head"><h2>实验记录</h2><button id="new-run">创建实验</button></div>
-      <div id="empty-list" class="empty">还没有实验。先创建一份配置，训练记录将保存在本机。</div>
-      <div class="table-wrap"><table id="runs-table"><thead><tr><th>实验</th><th>状态</th><th>进度</th><th>当前阶段</th><th>创建时间</th><th>操作</th></tr></thead><tbody id="runs-body"></tbody></table></div>
-    </section>
-    <section id="view-create" class="view" role="tabpanel" aria-labelledby="tab-create" hidden>
-      <div class="section-head"><h2>配置一个有边界的实验</h2><span class="muted">同一控制台一次运行一个实验</span></div>
-      <form id="config-form">
-        <div class="form-grid">
-          <fieldset><legend>模型与执行</legend>
-            <label>模型实现<select name="model_kind"><option value="tiny">Tiny · 内置小型模型</option><option value="hf">HF · 本地模型目录</option></select></label>
-            <label>本地模型路径<input name="model_path" placeholder="选择 HF 时填写本地目录" autocomplete="off"></label>
-            <label>计算设备<select name="device"><option value="cpu">CPU</option><option value="cuda">CUDA</option></select></label>
-            <label>计算进程数<input name="world_size" type="number" min="1" max="8" value="2" required></label>
-            <label>数据文件（可选）<input name="data_path" placeholder="留空使用内置示例" autocomplete="off"></label>
-            <label>记录方式<select name="logging"><option value="local">本地 JSONL</option><option value="swanlab">SwanLab</option></select></label>
-          </fieldset>
-          <fieldset><legend>训练与采样</legend>
-            <label>目标训练步数<input name="steps" type="number" min="1" max="1000" value="10" required></label>
-            <label>每步问题数<input name="prompts_per_step" type="number" min="1" max="64" value="4" required></label>
-            <label>每个问题的回答数<input name="group_size" type="number" min="2" max="32" value="4" required></label>
-            <label>最多生成 token 数<input name="max_new_tokens" type="number" min="1" max="1024" value="16" required></label>
-            <label>采样温度<input name="temperature" type="number" min="0.01" max="10" step="any" value="1" required></label>
-            <label>随机种子<input name="seed" type="number" min="0" max="2147483647" value="42" required></label>
-          </fieldset>
-          <fieldset><legend>更新与运行限制</legend>
-            <label>学习率<input name="learning_rate" type="number" min="0.0000000001" max="1" step="any" value="0.001" required></label>
-            <label>策略裁剪范围<input name="clip_ratio" type="number" min="0.001" max="1" step="any" value="0.2" required></label>
-            <label>检查点间隔（步）<input name="checkpoint_every" type="number" min="1" max="1000" value="5" required></label>
-            <label>通信超时（秒）<input name="timeout_seconds" type="number" min="5" max="3600" step="any" value="120" required></label>
-            <label>运行时间上限（分钟）<input name="max_minutes" type="number" min="0.1" max="240" step="any" value="15" required></label>
-            <p class="help">配置路径指向你有权使用的本地资源。开始前会检查字段、资源边界及训练配置。</p>
-          </fieldset>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>nano-verl · 实验控制台</title>
+    <link rel="stylesheet" href="/assets/style.css" />
+    <script src="/assets/app.js" defer></script>
+  </head>
+  <body>
+    <header class="masthead">
+      <a class="brand" href="/">nano-verl<span>轻量分布式强化学习</span></a>
+      <div class="local"><i></i> 本地实验控制台</div>
+    </header>
+    <main>
+      <div class="heading">
+        <div>
+          <p class="eyebrow">EXPERIMENT WORKSPACE</p>
+          <h1>从配置到可复现的训练记录</h1>
+          <p class="muted">
+            查看训练阶段、样本与策略版本，追踪每一次分布式更新。
+          </p>
         </div>
-        <div class="actions"><button id="validate" class="secondary" type="button">检查配置</button><button id="launch" type="submit">创建并开始训练 →</button><span id="validation" class="muted" role="status"></span></div>
-      </form>
-    </section>
-    <section id="view-running" class="view" role="tabpanel" aria-labelledby="tab-running" hidden>
-      <div class="section-head"><div><h2>训练过程</h2><p class="selected-run muted">从实验列表中选择一条记录</p></div><button id="stop" class="danger" disabled>请求停止</button></div>
-      <div class="stats"><article><span>实验状态</span><strong id="state">—</strong></article><article><span>训练步数</span><strong id="step">—</strong></article><article><span>当前阶段</span><strong id="phase">—</strong></article><article><span>最近一次平均奖励</span><strong id="reward">—</strong></article></div>
-      <progress id="progress" max="1" value="0" aria-label="训练进度"></progress>
-      <p id="run-error" class="error" hidden></p>
-      <div class="charts"><article class="panel"><h3>平均奖励</h3><canvas id="reward-chart" role="img" aria-label="各步平均奖励曲线"></canvas><p class="chart-empty muted" id="reward-empty">等待指标记录</p></article><article class="panel"><h3>训练损失</h3><canvas id="loss-chart" role="img" aria-label="各步训练损失曲线"></canvas><p class="chart-empty muted" id="loss-empty">等待指标记录</p></article></div>
-      <div class="section-head"><h3>最近的更新</h3><span class="muted">自动刷新 · 最多显示 200 步</span></div>
-      <div class="table-wrap"><table><thead><tr><th>步数</th><th>奖励均值</th><th>损失</th><th>生成 token</th><th>每步耗时 / 秒</th></tr></thead><tbody id="metrics-body"></tbody></table></div>
-    </section>
-    <section id="view-results" class="view" role="tabpanel" aria-labelledby="tab-results" hidden>
-      <div class="section-head"><div><h2>结果与恢复</h2><p class="selected-run muted">从实验列表中选择一条记录</p></div><a id="export" class="button secondary" aria-disabled="true">导出实验 ZIP</a></div>
-      <div class="result-grid"><article class="panel"><h3>可用检查点</h3><ul id="checkpoints" class="checkpoint-list"></ul><p id="empty-checkpoints" class="muted">尚无完整检查点。</p><form id="resume-form"><label>恢复后的目标总步数<input name="resume_steps" type="number" min="1" max="1000" value="20" required></label><button id="resume" type="submit" disabled>从最近检查点恢复</button></form><p class="help">仅在实验结束或停止后恢复。目标步数是累计步数，不是新增步数。</p></article><article class="panel"><h3>保存的配置</h3><pre id="saved-config">尚未选择实验</pre></article></div>
-      <div class="section-head"><h3>采样轨迹</h3><span class="muted">最近 50 条 · 对照奖励、分组与策略版本</span></div>
-      <div class="table-wrap"><table class="samples"><thead><tr><th>步 / 进程</th><th>组 / 样本</th><th>问题</th><th>回答</th><th>奖励 / 优势</th><th>策略版本</th></tr></thead><tbody id="samples-body"></tbody></table></div>
-    </section>
-    <footer>nano-verl <span>·</span> 分布式训练的过程与证据 <span>·</span> 本地单用户工作区</footer>
-  </main>
-</body>
+        <button id="refresh" class="secondary">刷新</button>
+      </div>
+      <nav class="tabs" role="tablist" aria-label="实验工作区">
+        <button
+          id="tab-list"
+          role="tab"
+          aria-controls="view-list"
+          aria-selected="true"
+          data-view="list"
+        >
+          01 实验列表
+        </button>
+        <button
+          id="tab-create"
+          role="tab"
+          aria-controls="view-create"
+          aria-selected="false"
+          data-view="create"
+        >
+          02 配置实验
+        </button>
+        <button
+          id="tab-running"
+          role="tab"
+          aria-controls="view-running"
+          aria-selected="false"
+          data-view="running"
+        >
+          03 训练过程
+        </button>
+        <button
+          id="tab-results"
+          role="tab"
+          aria-controls="view-results"
+          aria-selected="false"
+          data-view="results"
+        >
+          04 结果与恢复
+        </button>
+      </nav>
+      <p id="connection" class="connection" role="status">
+        正在连接本机记录服务…
+      </p>
+      <p id="notice" class="notice" role="status" hidden></p>
+      <section
+        id="view-list"
+        class="view"
+        role="tabpanel"
+        aria-labelledby="tab-list"
+      >
+        <div class="section-head">
+          <h2>实验记录</h2>
+          <button id="new-run">创建实验</button>
+        </div>
+        <div id="empty-list" class="empty">
+          还没有实验。先创建一份配置，训练记录将保存在本机。
+        </div>
+        <div class="table-wrap">
+          <table id="runs-table">
+            <thead>
+              <tr>
+                <th>实验</th>
+                <th>状态</th>
+                <th>进度</th>
+                <th>当前阶段</th>
+                <th>创建时间</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="runs-body"></tbody>
+          </table>
+        </div>
+      </section>
+      <section
+        id="view-create"
+        class="view"
+        role="tabpanel"
+        aria-labelledby="tab-create"
+        hidden
+      >
+        <div class="section-head">
+          <h2>配置一个有边界的实验</h2>
+          <span class="muted">同一控制台一次运行一个实验</span>
+        </div>
+        <form id="config-form">
+          <div class="form-grid">
+            <fieldset>
+              <legend>模型与执行</legend>
+              <label
+                >模型实现<select name="model_kind">
+                  <option value="tiny">Tiny · 内置小型模型</option>
+                  <option value="hf">HF · 本地模型目录</option>
+                </select></label
+              >
+              <label
+                >本地模型路径<input
+                  name="model_path"
+                  placeholder="选择 HF 时填写本地目录"
+                  autocomplete="off"
+              /></label>
+              <label
+                >计算设备<select name="device">
+                  <option value="cpu">CPU</option>
+                  <option value="cuda">CUDA</option>
+                </select></label
+              >
+              <label
+                >计算进程数<input
+                  name="world_size"
+                  type="number"
+                  min="1"
+                  max="8"
+                  value="2"
+                  required
+              /></label>
+              <label
+                >数据文件（可选）<input
+                  name="data_path"
+                  placeholder="留空使用内置示例"
+                  autocomplete="off"
+              /></label>
+              <label
+                >记录方式<select name="logging">
+                  <option value="local">本地记录</option>
+                  <option value="swanlab">SwanLab</option>
+                </select></label
+              >
+            </fieldset>
+            <fieldset>
+              <legend>训练与采样</legend>
+              <label
+                >目标训练步数<input
+                  name="steps"
+                  type="number"
+                  min="1"
+                  max="1000"
+                  value="10"
+                  required
+              /></label>
+              <label
+                >每步问题数<input
+                  name="prompts_per_step"
+                  type="number"
+                  min="1"
+                  max="64"
+                  value="4"
+                  required
+              /></label>
+              <label
+                >每个问题的回答数<input
+                  name="group_size"
+                  type="number"
+                  min="2"
+                  max="32"
+                  value="4"
+                  required
+              /></label>
+              <label
+                >最多生成 token 数<input
+                  name="max_new_tokens"
+                  type="number"
+                  min="1"
+                  max="1024"
+                  value="16"
+                  required
+              /></label>
+              <label
+                >采样温度<input
+                  name="temperature"
+                  type="number"
+                  min="0.01"
+                  max="10"
+                  step="any"
+                  value="1"
+                  required
+              /></label>
+              <label
+                >奖励规则<select name="reward_rule">
+                  <option value="numeric_answer">数值答案正确性</option>
+                  <option value="numeric_format">数值格式（教学对照）</option>
+                  <option value="exact_match">文本完全匹配</option>
+                </select></label
+              >
+              <label
+                >随机种子<input
+                  name="seed"
+                  type="number"
+                  min="0"
+                  max="2147483647"
+                  value="42"
+                  required
+              /></label>
+            </fieldset>
+            <fieldset>
+              <legend>更新与运行限制</legend>
+              <label
+                >学习率<input
+                  name="learning_rate"
+                  type="number"
+                  min="0.0000000001"
+                  max="1"
+                  step="any"
+                  value="0.001"
+                  required
+              /></label>
+              <label
+                >策略裁剪范围<input
+                  name="clip_ratio"
+                  type="number"
+                  min="0.001"
+                  max="1"
+                  step="any"
+                  value="0.2"
+                  required
+              /></label>
+              <label
+                >检查点间隔（步）<input
+                  name="checkpoint_every"
+                  type="number"
+                  min="1"
+                  max="1000"
+                  value="5"
+                  required
+              /></label>
+              <label
+                >通信超时（秒）<input
+                  name="timeout_seconds"
+                  type="number"
+                  min="5"
+                  max="3600"
+                  step="any"
+                  value="120"
+                  required
+              /></label>
+              <label
+                >运行时间上限（分钟）<input
+                  name="max_minutes"
+                  type="number"
+                  min="0.1"
+                  max="240"
+                  step="any"
+                  value="15"
+                  required
+              /></label>
+              <p class="help">
+                配置路径指向你有权使用的本地资源。开始前会检查字段、资源边界及训练配置。
+              </p>
+            </fieldset>
+          </div>
+          <div class="actions">
+            <button id="validate" class="secondary" type="button">
+              检查配置</button
+            ><button id="launch" type="submit">创建并开始训练 →</button
+            ><span id="validation" class="muted" role="status"></span>
+          </div>
+        </form>
+      </section>
+      <section
+        id="view-running"
+        class="view"
+        role="tabpanel"
+        aria-labelledby="tab-running"
+        hidden
+      >
+        <div class="section-head">
+          <div>
+            <h2>训练过程</h2>
+            <p class="selected-run muted">从实验列表中选择一条记录</p>
+          </div>
+          <button id="stop" class="danger" disabled>请求停止</button>
+        </div>
+        <p id="attempt-context" class="identity"></p>
+        <p id="cleanup-context" class="muted"></p>
+        <div class="stats">
+          <article><span>实验状态</span><strong id="state">—</strong></article>
+          <article><span>训练步数</span><strong id="step">—</strong></article>
+          <article><span>当前阶段</span><strong id="phase">—</strong></article>
+          <article>
+            <span>最近一次平均奖励</span><strong id="reward">—</strong>
+          </article>
+        </div>
+        <progress
+          id="progress"
+          max="1"
+          value="0"
+          aria-label="训练进度"
+        ></progress>
+        <p id="run-error" class="error" hidden></p>
+        <div class="charts">
+          <article class="panel">
+            <h3>平均奖励</h3>
+            <canvas
+              id="reward-chart"
+              role="img"
+              aria-label="各步平均奖励曲线"
+            ></canvas>
+            <p class="chart-empty muted" id="reward-empty">等待指标记录</p>
+          </article>
+          <article class="panel">
+            <h3>训练损失</h3>
+            <canvas
+              id="loss-chart"
+              role="img"
+              aria-label="各步训练损失曲线"
+            ></canvas>
+            <p class="chart-empty muted" id="loss-empty">等待指标记录</p>
+          </article>
+        </div>
+        <div class="section-head">
+          <h3>图表中的更新记录</h3>
+          <span id="metric-range" class="muted"
+            >读取已提交记录 · 当前 Step 可在结果页追踪</span
+          >
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>步数</th>
+                <th>奖励均值</th>
+                <th>损失</th>
+                <th>生成 token</th>
+                <th>每步耗时 / 秒</th>
+              </tr>
+            </thead>
+            <tbody id="metrics-body"></tbody>
+          </table>
+        </div>
+      </section>
+      <section
+        id="view-results"
+        class="view"
+        role="tabpanel"
+        aria-labelledby="tab-results"
+        hidden
+      >
+        <div class="section-head">
+          <div>
+            <h2>结果与恢复</h2>
+            <p class="selected-run muted">从实验列表中选择一条记录</p>
+          </div>
+          <a id="export" class="button secondary" aria-disabled="true"
+            >导出实验 ZIP</a
+          >
+        </div>
+        <p id="result-context" class="identity"></p>
+        <div class="result-grid">
+          <article class="panel">
+            <h3>检查点与确认恢复</h3>
+            <p id="recovery-progress" class="muted"></p>
+            <form id="resume-form">
+              <label
+                >① 选择检查点<select
+                  id="checkpoint-choice"
+                  name="checkpoint_id"
+                ></select
+              ></label>
+              <label
+                >目标总步数<input
+                  name="resume_steps"
+                  type="number"
+                  min="1"
+                  max="1000000"
+                  value="20"
+                  required
+              /></label>
+              <button id="resume" type="submit" disabled>② 检查恢复条件</button>
+            </form>
+            <p id="empty-checkpoints" class="muted">尚无已发布清单。</p>
+            <div id="preflight-panel" hidden>
+              <h4>③ 核对恢复方案</h4>
+              <dl id="preflight-details" class="facts"></dl>
+              <ul id="preflight-errors" class="error" hidden></ul>
+              <p class="help">
+                确认后创建新的
+                Attempt，旧尝试及被重做的记录仍保留。训练不会自动恢复。
+              </p>
+              <button id="confirm-resume" type="button" disabled>
+                ④ 确认并创建新 Attempt
+              </button>
+            </div>
+          </article>
+          <article class="panel">
+            <h3>实验配置与对照</h3>
+            <details>
+              <summary>查看原始配置</summary>
+              <pre id="saved-config">尚未选择实验</pre>
+            </details>
+            <form id="derive-form">
+              <label
+                >配置变更（JSON）<textarea id="derive-changes" rows="3">
+{"reward_rule":"numeric_format"}</textarea
+                >
+              </label>
+              <label
+                >变更说明<input
+                  id="derive-description"
+                  required
+                  placeholder="例如：保持其他参数，比较奖励规则"
+              /></label>
+              <button type="submit" class="secondary">生成对照配置草稿</button>
+            </form>
+            <div id="derive-result" hidden>
+              <p id="derive-warning" class="help"></p>
+              <pre id="derive-diff"></pre>
+              <button id="start-derived" type="button">
+                按此草稿创建新实验
+              </button>
+            </div>
+          </article>
+        </div>
+        <div class="section-head">
+          <div>
+            <h3>样本追踪</h3>
+            <p class="muted">
+              先查看完整回答组，再解释所选样本的 Token 与更新去向。
+            </p>
+          </div>
+        </div>
+        <form id="trace-form" class="filters">
+          <label
+            >轨迹 / Attempt<select id="attempt-choice">
+              <option value="current">当前有效轨迹</option>
+            </select></label
+          >
+          <label
+            >Step<input
+              id="trace-step"
+              type="number"
+              min="1"
+              placeholder="全部步骤"
+          /></label>
+          <label
+            >组 ID<input id="trace-group" placeholder="全部回答组"
+          /></label>
+          <label
+            >样本 ID<input id="trace-sample" placeholder="全部样本"
+          /></label>
+          <button type="submit">查询记录</button>
+        </form>
+        <label class="check"
+          ><input id="include-uncommitted" type="checkbox" disabled />
+          显示指定尝试中尚未提交的诊断记录</label
+        >
+        <p id="trace-snapshot" class="help"></p>
+        <p id="trace-missing" class="notice" hidden></p>
+        <div class="table-wrap">
+          <table class="samples">
+            <thead>
+              <tr>
+                <th>Attempt / Step</th>
+                <th>组 / 样本</th>
+                <th>回答</th>
+                <th>奖励 / 优势</th>
+                <th>采样 → 更新 Rank</th>
+                <th>有效性</th>
+                <th>详情</th>
+              </tr>
+            </thead>
+            <tbody id="samples-body"></tbody>
+          </table>
+        </div>
+        <div class="pager">
+          <button id="trace-reset" class="secondary">刷新样本截点</button
+          ><span id="trace-count" class="muted"></span
+          ><button id="trace-next" class="secondary" disabled>下一页</button>
+        </div>
+        <section
+          id="sample-detail"
+          class="panel"
+          hidden
+          aria-label="样本计算详情"
+        >
+          <div class="section-head">
+            <div>
+              <h3 id="sample-title"></h3>
+              <p id="sample-provenance" class="muted"></p>
+            </div>
+            <button id="sample-json" class="secondary">下载同样本 JSON</button>
+          </div>
+          <p id="sample-prompt"></p>
+          <p id="sample-response"></p>
+          <h4>同组回答</h4>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>样本</th>
+                  <th>回答</th>
+                  <th>奖励</th>
+                  <th>优势</th>
+                  <th>采样 Rank</th>
+                  <th>更新 Rank</th>
+                  <th>有效 Token</th>
+                </tr>
+              </thead>
+              <tbody id="group-body"></tbody>
+            </table>
+          </div>
+          <dl id="sample-facts" class="facts"></dl>
+          <p id="sample-missing" class="error" hidden></p>
+          <details open>
+            <summary>Token、掩码与采样旧对数概率</summary>
+            <p class="help">
+              mask = 1 的生成位置参与损失；问题和 padding 不参与。生成的 EOS
+              计入。old_logprob 来自实际采样策略。
+            </p>
+            <div class="table-wrap tokens">
+              <table>
+                <thead>
+                  <tr>
+                    <th>位置</th>
+                    <th>Token ID</th>
+                    <th>attention_mask</th>
+                    <th>response_mask</th>
+                    <th>old_logprob</th>
+                    <th>作用</th>
+                  </tr>
+                </thead>
+                <tbody id="token-body"></tbody>
+              </table>
+            </div>
+          </details>
+          <details>
+            <summary>计算关系与终端核对</summary>
+            <pre id="sample-formula"></pre>
+            <pre id="sample-cli"></pre>
+          </details>
+        </section>
+        <section class="panel event-panel">
+          <div class="section-head">
+            <div>
+              <h3>阶段与因果事件</h3>
+              <p id="event-gap" class="help"></p>
+            </div>
+            <button id="refresh-events" class="secondary">刷新事件</button>
+          </div>
+          <p class="help">
+            按记录顺序显示。request_id
+            关联派发与响应；耗时仅使用同一进程内的阶段记录，不能用不同进程的单调时钟相减。
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Step / 阶段</th>
+                  <th>事件</th>
+                  <th>Rank / PID</th>
+                  <th>本进程序号</th>
+                  <th>请求</th>
+                  <th>耗时 / 秒</th>
+                </tr>
+              </thead>
+              <tbody id="events-body"></tbody>
+            </table>
+          </div>
+          <button id="events-next" class="secondary" disabled>更多事件</button>
+        </section>
+      </section>
+      <footer>
+        nano-verl <span>·</span> 分布式训练的过程与证据
+        <span>·</span> 本地单用户工作区
+      </footer>
+    </main>
+  </body>
 </html>

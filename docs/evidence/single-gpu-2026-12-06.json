@@ -1,0 +1,350 @@
+{
+  "evidence_kind": "single-gpu-smoke",
+  "commit": "daffd4760f6ea19e45fdb6fdc2abb4f6775704f5",
+  "python": "3.12.3",
+  "torch": "2.6.0+cu124",
+  "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+  "gpu_count": 1,
+  "started_at": 1796553501.0000331,
+  "finished_at": 1796553525.631193,
+  "run_id": "cuda-1796553501000030736",
+  "first_attempt": "a-f419e560a0934d6b8a9d",
+  "resumed_attempt": "a-a202d97aa2bd40deb81d",
+  "completed_step": 12,
+  "cleanup_status": "succeeded",
+  "nonzero_gradient_steps": 12,
+  "metrics": [
+    {
+      "attempt_id": "a-f419e560a0934d6b8a9d",
+      "grad_norm": 0.43515288829803467,
+      "loss": 0.0,
+      "rank_tokens": [
+        32
+      ],
+      "reward_mean": 0.0625,
+      "rollout_seconds": 0.2517002610002237,
+      "run_id": "cuda-1796553501000030736",
+      "schema_version": 2,
+      "step": 1,
+      "step_num": 1,
+      "step_seconds": 0.4730039879977994,
+      "tokens": 32,
+      "tokens_per_second": 67.65270655635334,
+      "update_seconds": 0.18628593500034185,
+      "worker_dropped_events": [
+        0
+      ],
+      "zero_advantage_fraction": 0.5,
+      "validity": "current",
+      "committed_seq": 23
+    },
+    {
+      "attempt_id": "a-f419e560a0934d6b8a9d",
+      "grad_norm": 0.4046461880207062,
+      "loss": -3.725290298461914e-09,
+      "rank_tokens": [
+        32
+      ],
+      "reward_mean": 0.15625,
+      "rollout_seconds": 0.07031399599873112,
+      "run_id": "cuda-1796553501000030736",
+      "schema_version": 2,
+      "step": 2,
+      "step_num": 2,
+      "step_seconds": 0.16821353900013492,
+      "tokens": 32,
+      "tokens_per_second": 190.23439011038425,
+      "update_seconds": 0.06392221900023287,
+      "worker_dropped_events": [
+        0
+      ],
+      "zero_advantage_fraction": 0.25,
+      "validity": "current",
+      "committed_seq": 37
+    },
+    {
+      "attempt_id": "a-f419e560a0934d6b8a9d",
+      "grad_norm": 0.5606867671012878,
+      "loss": -1.4901161193847656e-08,
+      "rank_tokens": [
+        32
+      ],
+      "reward_mean": 0.1875,
+      "rollout_seconds": 0.0692545189995144,
+      "run_id": "cuda-1796553501000030736",
+      "schema_version": 2,
+      "step": 3,
+      "step_num": 3,
+      "step_seconds": 0.16463496099822805,
+      "tokens": 32,
+      "tokens_per_second": 194.3694085750378,
+      "update_seconds": 0.060014056998625165,
+      "worker_dropped_events": [
+        0
+      ],
+      "zero_advantage_fraction": 0.0,
+      "validity": "current",
+      "committed_seq": 51
+    },
+    {
+      "attempt_id": "a-f419e560a0934d6b8a9d",
+      "grad_norm": 0.3324388861656189,
+      "loss": -7.450580596923828e-09,
+      "rank_tokens": [
+        32
+      ],
+      "reward_mean": 0.09375,
+      "rollout_seconds": 0.06870919900029548,
+      "run_id": "cuda-1796553501000030736",
+      "schema_version": 2,
+      "step": 4,
+      "step_num": 4,
+      "step_seconds": 0.1648616780003067,
+      "tokens": 32,
+      "tokens_per_second": 194.10211268103475,
+      "update_seconds": 0.059007630003179656,
+      "worker_dropped_events": [
+        0
+      ],
+      "zero_advantage_fraction": 0.5,
+      "validity": "current",
+      "committed_seq": 65
+    },
+    {
+      "attempt_id": "a-f419e560a0934d6b8a9d",
+      "grad_norm": 0.2225792407989502,
+      "loss": 0.0,
+      "rank_tokens": [
+        32
+      ],
+      "reward_mean": 0.03125,
+      "rollout_seconds": 0.06081249300041236,
+      "run_id": "cuda-1796553501000030736",
+      "schema_version": 2,
+      "step": 5,
+      "step_num": 5,
+      "step_seconds": 0.16570493400286068,
+      "tokens": 32,
+      "tokens_per_second": 193.11434624781637,
+      "update_seconds": 0.06525745199905941,
+      "worker_dropped_events": [
+        0
+      ],
+      "zero_advantage_fraction": 0.75,
+      "validity": "current",
+      "committed_seq": 79
+    },
+    {
+      "attempt_id": "a-f419e560a0934d6b8a9d",
+      "grad_norm": 0.301430344581604,
+      "loss": 0.0,
+      "rank_tokens": [
+        32
+      ],
+      "reward_mean": 0.0625,
+      "rollout_seconds": 0.07874875700144912,
+      "run_id": "cuda-1796553501000030736",
+      "schema_version": 2,
+      "step": 6,
+      "step_num": 6,
+      "step_seconds": 0.17980891700062784,
+      "tokens": 32,
+      "tokens_per_second": 177.96670228478305,
+      "update_seconds": 0.06381101499937358,
+      "worker_dropped_events": [
+        0
+      ],
+      "zero_advantage_fraction": 0.5,
+      "validity": "current",
+      "committed_seq": 98
+    },
+    {
+      "attempt_id": "a-f419e560a0934d6b8a9d",
+      "grad_norm": 0.24032527208328247,
+      "loss": 0.0,
+      "rank_tokens": [
+        32
+      ],
+      "reward_mean": 0.03125,
+      "rollout_seconds": 0.07193003700012923,
+      "run_id": "cuda-1796553501000030736",
+      "schema_version": 2,
+      "step": 7,
+      "step_num": 7,
+      "step_seconds": 0.17686311400029808,
+      "tokens": 32,
+      "tokens_per_second": 180.93088647046025,
+      "update_seconds": 0.0652715479991457,
+      "worker_dropped_events": [
+        0
+      ],
+      "zero_advantage_fraction": 0.75,
+      "validity": "current",
+      "committed_seq": 112
+    },
+    {
+      "attempt_id": "a-f419e560a0934d6b8a9d",
+      "grad_norm": 0.3082141578197479,
+      "loss": -7.450580596923828e-09,
+      "rank_tokens": [
+        32
+      ],
+      "reward_mean": 0.09375,
+      "rollout_seconds": 0.06952256399745238,
+      "run_id": "cuda-1796553501000030736",
+      "schema_version": 2,
+      "step": 8,
+      "step_num": 8,
+      "step_seconds": 0.17488334999870858,
+      "tokens": 32,
+      "tokens_per_second": 182.9791115062486,
+      "update_seconds": 0.06025645200134022,
+      "worker_dropped_events": [
+        0
+      ],
+      "zero_advantage_fraction": 0.5,
+      "validity": "current",
+      "committed_seq": 126
+    },
+    {
+      "attempt_id": "a-f419e560a0934d6b8a9d",
+      "grad_norm": 0.4853998124599457,
+      "loss": -7.450580596923828e-09,
+      "rank_tokens": [
+        32
+      ],
+      "reward_mean": 0.125,
+      "rollout_seconds": 0.06349929099815199,
+      "run_id": "cuda-1796553501000030736",
+      "schema_version": 2,
+      "step": 9,
+      "step_num": 9,
+      "step_seconds": 0.16953063699838822,
+      "tokens": 32,
+      "tokens_per_second": 188.7564428859206,
+      "update_seconds": 0.06166796300021815,
+      "worker_dropped_events": [
+        0
+      ],
+      "zero_advantage_fraction": 0.25,
+      "validity": "current",
+      "committed_seq": 140
+    },
+    {
+      "attempt_id": "a-f419e560a0934d6b8a9d",
+      "grad_norm": 0.3257344961166382,
+      "loss": 0.0,
+      "rank_tokens": [
+        32
+      ],
+      "reward_mean": 0.0625,
+      "rollout_seconds": 0.06614132799950312,
+      "run_id": "cuda-1796553501000030736",
+      "schema_version": 2,
+      "step": 10,
+      "step_num": 10,
+      "step_seconds": 0.1378432450001128,
+      "tokens": 32,
+      "tokens_per_second": 232.1477559525954,
+      "update_seconds": 0.04970687400054885,
+      "worker_dropped_events": [
+        0
+      ],
+      "zero_advantage_fraction": 0.5,
+      "validity": "current",
+      "committed_seq": 154
+    },
+    {
+      "attempt_id": "a-a202d97aa2bd40deb81d",
+      "grad_norm": 0.3855193555355072,
+      "loss": 0.0,
+      "rank_tokens": [
+        32
+      ],
+      "reward_mean": 0.0625,
+      "rollout_seconds": 0.23059855800238438,
+      "run_id": "cuda-1796553501000030736",
+      "schema_version": 2,
+      "step": 11,
+      "step_num": 11,
+      "step_seconds": 0.4604548950010212,
+      "tokens": 32,
+      "tokens_per_second": 69.49649215897472,
+      "update_seconds": 0.18983884500266868,
+      "worker_dropped_events": [
+        0
+      ],
+      "zero_advantage_fraction": 0.5,
+      "validity": "current",
+      "committed_seq": 184
+    },
+    {
+      "attempt_id": "a-a202d97aa2bd40deb81d",
+      "grad_norm": 0.5199483036994934,
+      "loss": -1.1175870895385742e-08,
+      "rank_tokens": [
+        32
+      ],
+      "reward_mean": 0.1875,
+      "rollout_seconds": 0.06871706399761024,
+      "run_id": "cuda-1796553501000030736",
+      "schema_version": 2,
+      "step": 12,
+      "step_num": 12,
+      "step_seconds": 0.2295913619964267,
+      "tokens": 32,
+      "tokens_per_second": 139.37806597661998,
+      "update_seconds": 0.06483976499657729,
+      "worker_dropped_events": [
+        0
+      ],
+      "zero_advantage_fraction": 0.25,
+      "validity": "current",
+      "committed_seq": 198
+    }
+  ],
+  "limitation": "one GPU Tiny GRU; not AC03 two-GPU/NCCL validation",
+  "config": {
+    "balance": "samples",
+    "checkpoint_every": 5,
+    "cleanup_timeout_s": 30.0,
+    "clip_ratio": 0.2,
+    "data_path": null,
+    "device": "cuda",
+    "event_limit": 10000,
+    "gradient_clip": 1.0,
+    "group_size": 8,
+    "heartbeat_interval_s": 2.0,
+    "heartbeat_timeout_s": 10.0,
+    "init_timeout_s": 120.0,
+    "learning_rate": 0.0001,
+    "logging": "local",
+    "max_minutes": 30.0,
+    "max_new_tokens": 1,
+    "max_prompt_tokens": 512,
+    "model": {
+      "hidden_size": 32,
+      "kind": "tiny"
+    },
+    "phase_timeout_s": 300.0,
+    "prompts_per_step": 4,
+    "ray_address": null,
+    "reward_rule": "numeric_format",
+    "save_timeout_s": 120.0,
+    "seed": 42,
+    "steps": 10,
+    "swanlab_mode": "offline",
+    "swanlab_project": "nano-verl",
+    "temperature": 1.0,
+    "terminate_grace_s": 5.0,
+    "threads_per_worker": 1,
+    "timeout_seconds": 180.0,
+    "update_epochs": 1,
+    "world_size": 1
+  },
+  "script_sha256": "4132a16da0fa11767ed79904b38a3c84a053a823062e207c3f00e730407083c7",
+  "actual_command": ".local/cuda-env/bin/python .local/gpu-smoke.py",
+  "script_archive": "single-gpu-smoke.py.txt",
+  "uv_lock_sha256": "5e10e35235207cc3d4ab33189204aa33496401e559ebd2e1d39bead578f66231",
+  "scope_note": "探索性单卡实测；正式 Q01 证据格式和双卡数值比较仍由 #16/#22 完成。"
+}
