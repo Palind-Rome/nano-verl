@@ -459,6 +459,11 @@
           <label
             >样本 ID<input id="trace-sample" placeholder="全部样本"
           /></label>
+          <label
+            >请求 ID<input
+              id="trace-request"
+              placeholder="按 request_id 查看阶段链"
+          /></label>
           <button type="submit">查询记录</button>
         </form>
         <label class="check"
@@ -550,6 +555,30 @@
             <pre id="sample-cli"></pre>
           </details>
         </section>
+        <section class="panel">
+          <div class="section-head">
+            <div>
+              <h3>Attempt 历史与回滚</h3>
+              <p class="help">
+                旧尝试保留来源检查点和结束原因，当前有效轨迹按已提交记录选择。
+              </p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Attempt</th>
+                  <th>状态</th>
+                  <th>来源检查点</th>
+                  <th>有效性</th>
+                  <th>结束原因</th>
+                </tr>
+              </thead>
+              <tbody id="attempts-body"></tbody>
+            </table>
+          </div>
+        </section>
         <section class="panel event-panel">
           <div class="section-head">
             <div>
@@ -572,6 +601,7 @@
                   <th>本进程序号</th>
                   <th>请求</th>
                   <th>耗时 / 秒</th>
+                  <th>定位样本</th>
                 </tr>
               </thead>
               <tbody id="events-body"></tbody>

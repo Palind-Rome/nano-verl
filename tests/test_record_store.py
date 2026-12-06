@@ -298,6 +298,37 @@ def test_two_instances_serialize_real_event_appends(store):
     assert store.query("events", attempt="all")["records"] == events
 
 
+def test_event_request_filter_keeps_journal_order(store):
+    store.begin_attempt("A0")
+    store.append_event(
+        "A0",
+        "stage_enter",
+        step_num=1,
+        details={"request_id": "rollout-a", "monotonic_ns": 900, "local_seq": 1},
+    )
+    store.append_event(
+        "A0",
+        "stage_enter",
+        step_num=1,
+        details={"request_id": "rollout-b", "monotonic_ns": 100, "local_seq": 1},
+    )
+    store.append_event(
+        "A0",
+        "stage_exit",
+        step_num=1,
+        details={"request_id": "rollout-a", "monotonic_ns": 50, "local_seq": 2},
+    )
+    page = store.query("events", attempt="A0", request_id="rollout-a")
+    assert [row["event"] for row in page["records"]] == ["stage_enter", "stage_exit"]
+    assert {row["details"]["request_id"] for row in page["records"]} == {"rollout-a"}
+    store.index_path.unlink()
+    assert store.query("events", attempt="A0", request_id="rollout-a") == page
+    with pytest.raises(RecordStoreError, match="events"):
+        store.query(request_id="rollout-a")
+    with pytest.raises(RecordStoreError, match="request_id"):
+        store.query("events", request_id="")
+
+
 def test_reopen_from_another_process(store):
     store.begin_attempt("A0")
     complete(store, "A0", 1)

@@ -47,6 +47,7 @@ def parser():
     trace.add_argument("--step", type=int)
     trace.add_argument("--group")
     trace.add_argument("--sample")
+    trace.add_argument("--request", help="filter stage events by request_id")
     trace.add_argument("--limit", type=int, default=100)
     trace.add_argument("--cursor")
     trace.add_argument("--snapshot")
@@ -138,6 +139,7 @@ def main(argv=None):
                     step_num=args.step,
                     group_id=args.group,
                     sample_id=args.sample,
+                    request_id=args.request,
                     limit=args.limit,
                     cursor=args.cursor,
                     snapshot_id=args.snapshot,

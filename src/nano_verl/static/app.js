@@ -18,6 +18,9 @@ let token = "",
   lastMetrics = [],
   runData = null;
 let lastSuccess = null,
+  lastRecordUpdate = null,
+  needsEventRecovery = false,
+  wasOffline = false,
   traceSnapshot = null,
   traceCursor = null,
   traceNext = null,
@@ -35,6 +38,11 @@ const pretty = (value) =>
     : "未记录";
 const showValue = (value) =>
   value === null || value === undefined ? "未记录" : String(value);
+const timeText = (value) => {
+  if (!value) return "未记录";
+  const date = new Date(typeof value === "number" ? value * 1000 : value);
+  return Number.isNaN(date.valueOf()) ? "未记录" : date.toLocaleString();
+};
 function el(tag, text, cls) {
   const node = document.createElement(tag);
   if (text !== undefined) node.textContent = String(text);
@@ -59,10 +67,14 @@ function message(text, error = false) {
   notice.hidden = !text;
 }
 function connection(ok) {
-  if (ok) lastSuccess = new Date();
+  if (ok) {
+    if (wasOffline) needsEventRecovery = true;
+    wasOffline = false;
+    lastSuccess = new Date();
+  } else wasOffline = true;
   $("#connection").classList.toggle("offline", !ok);
   $("#connection").textContent =
-    `${ok ? "已连接本机记录服务" : "连接中断，页面保留上次记录；训练独立运行"} · 最近成功读取：${lastSuccess ? lastSuccess.toLocaleTimeString() : "尚未读取"}`;
+    `${ok ? "已连接本机记录服务" : "连接中断，页面保留上次记录，训练独立运行"} · 最近成功读取：${lastSuccess ? lastSuccess.toLocaleString() : "尚未读取"} · 记录更新时间：${timeText(lastRecordUpdate)}`;
 }
 async function syncToken() {
   const response = await fetch("/api/csrf");
@@ -80,9 +92,9 @@ async function api(path, options = {}) {
         ...options.headers,
       },
     });
-  } catch (error) {
+  } catch {
     connection(false);
-    throw error;
+    throw new Error("连接中断，页面保留上次记录，训练独立运行。");
   }
   connection(true);
   const data = await response.json();
@@ -127,6 +139,22 @@ function resetTrace() {
   traceNext = null;
   selectedSample = null;
   $("#sample-detail").hidden = true;
+  eventCursor = null;
+  eventSnapshot = null;
+  $("#trace-step").value = "";
+  $("#trace-group").value = "";
+  $("#trace-sample").value = "";
+  $("#trace-request").value = "";
+}
+function resetTraceData() {
+  traceSequence += 1;
+  traceSnapshot = null;
+  traceCursor = null;
+  traceNext = null;
+  selectedSample = null;
+  $("#sample-detail").hidden = true;
+  eventCursor = null;
+  eventSnapshot = null;
 }
 function selectRun(id, destination = "running") {
   selected = id;
@@ -141,6 +169,7 @@ function selectRun(id, destination = "running") {
     "#metrics-body",
     "#group-body",
     "#token-body",
+    "#attempts-body",
     "#checkpoint-choice",
   ])
     $(selector).replaceChildren();
@@ -162,9 +191,7 @@ function selectRun(id, destination = "running") {
   derived = null;
   eventCursor = null;
   eventSnapshot = null;
-  $("#trace-step").value = "";
-  $("#trace-group").value = "";
-  $("#trace-sample").value = "";
+  lastRecordUpdate = null;
   $("#attempt-choice").replaceChildren(new Option("当前有效轨迹", "current"));
   $("#include-uncommitted").checked = false;
   $("#include-uncommitted").disabled = true;
@@ -241,6 +268,8 @@ async function detail() {
   const first = !runData;
   runData = data;
   const status = data.status;
+  lastRecordUpdate = status.updated_at;
+  connection(true);
   if (status.design_fixture)
     message("设计示例 · 合成记录，未执行训练。R1 / A1 / Step 6。");
   for (const label of document.querySelectorAll(".selected-run"))
@@ -324,6 +353,20 @@ async function detail() {
   );
   if ([...$("#attempt-choice").options].some((o) => o.value === previous))
     $("#attempt-choice").value = previous;
+  $("#attempts-body").replaceChildren(
+    ...[...attempts.records].reverse().map((attempt) => {
+      const source = attempt.source_checkpoint;
+      return row([
+        attempt.attempt_id,
+        attempt.state,
+        source
+          ? `${source.checkpoint_id} / ${source.attempt_id} / Step ${source.step_num}`
+          : "首次启动",
+        attempt.validity,
+        attempt.reason || "—",
+      ]);
+    }),
+  );
   const chosen = $("#checkpoint-choice").value;
   const items = checkpoints.checkpoints;
   $("#checkpoint-choice").replaceChildren(
@@ -355,18 +398,23 @@ async function detail() {
       data.config.steps,
     );
   }
-  $("#event-gap").textContent =
-    `已记录事件按当前筛选的 Attempt / Step 查询；主控丢失 ${status.dropped_events ?? 0}，Worker 丢失 ${(status.worker_dropped_events || []).join(" / ") || "未记录"}。${status.event_error || ""}`;
-  if (view === "results" && !traceSnapshot) await loadTrace();
+  eventGap();
+  if (view === "results") {
+    if (!traceSnapshot) await loadTrace();
+    else if (["queued", "running", "stopping", "finishing"].includes(status.state))
+      await loadEvents(false);
+  }
 }
-function filters() {
+function filters(includeRequest = false) {
   const result = { attempt: $("#attempt-choice").value, limit: "20" };
   const step = $("#trace-step").value;
   if (step) result.step_num = step;
   const group = $("#trace-group").value.trim(),
-    sample = $("#trace-sample").value.trim();
+    sample = $("#trace-sample").value.trim(),
+    request = $("#trace-request").value.trim();
   if (group) result.group_id = group;
   if (sample) result.sample_id = sample;
+  if (includeRequest && request) result.request_id = request;
   if ($("#include-uncommitted").checked) result.include_uncommitted = "true";
   return result;
 }
@@ -378,6 +426,20 @@ const missingLabels = {
   record_not_found: "此筛选下没有记录",
   step_inherited: "该步骤来自恢复前的尝试，请查看当前有效轨迹或来源 Attempt",
 };
+function eventGap(page = null) {
+  const status = runData?.status || {};
+  const limit = runData?.config?.event_limit;
+  const warnings = [status.event_error, ...(page?.warnings || [])].filter(Boolean);
+  $("#event-gap").textContent = [
+    `事件缓冲上限 ${showValue(limit)}`,
+    `主控丢失 ${status.dropped_events ?? 0}`,
+    `Worker 丢失 ${(status.worker_dropped_events || []).join(" / ") || "未记录"}`,
+    page ? `本页 ${page.records.length} 条` : null,
+    ...warnings,
+  ]
+    .filter(Boolean)
+    .join("，");
+}
 async function loadTrace(next = false) {
   if (!selected || runData?.status.legacy) return;
   const seq = ++traceSequence;
@@ -512,41 +574,52 @@ async function showSample(sample) {
   $("#sample-formula").textContent =
     `优势 A = (奖励 r − 组均值 μ) / (总体标准差 σ + ε)\nr=${pretty(sample.reward)}，μ=${pretty(sample.group_mean)}，σ=${pretty(sample.group_std)}，ε=${pretty(sample.epsilon)}\n记录的 A=${pretty(sample.advantage)}；零方差组的优势为 0。\nDDP 局部损失 = 有效 Token 损失之和 × W / M\nW=${showValue(sample.world_size)}，M=${showValue(sample.global_valid_tokens)}，记录的缩放=${pretty(sample.loss_scale)}`;
   $("#sample-cli").textContent =
-    `nano-verl trace --run-dir runs/${sample.run_id} --attempt ${sample.attempt_id} --step ${sample.step_num} --group ${sample.group_id} --sample ${sample.sample_id} --json${sample.validity === "uncommitted" ? " --include-uncommitted" : ""}`;
+    `nano-verl trace --run-dir runs/${sample.run_id} --attempt ${sample.attempt_id} --step ${sample.step_num} --group ${sample.group_id} --sample ${sample.sample_id} --snapshot ${traceSnapshot} --json${sample.validity === "uncommitted" ? " --include-uncommitted" : ""}`;
   $("#sample-detail").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 async function loadEvents(next = false) {
   if (!selected || runData?.status.legacy) return;
   const run = selected,
     sequence = traceSequence;
-  const f = filters();
+  const f = filters(true);
   const query = { attempt: f.attempt, limit: 50 };
   if (f.step_num) query.step_num = f.step_num;
-  if (next && eventCursor) query.cursor = eventCursor;
-  else {
+  if (f.request_id) query.request_id = f.request_id;
+  if (next && eventCursor) {
+    query.cursor = eventCursor;
+    query.snapshot_id = eventSnapshot;
+  } else {
     eventCursor = null;
-    eventSnapshot = traceSnapshot;
+    eventSnapshot = null;
     $("#events-body").replaceChildren();
   }
-  if (eventSnapshot) query.snapshot_id = eventSnapshot;
   const page = await api(`${base()}/events?${new URLSearchParams(query)}`);
   if (run !== selected || sequence !== traceSequence) return;
   eventSnapshot = page.snapshot_id;
   eventCursor = page.next_cursor;
   for (const item of page.records) {
     const d = item.details || {};
-    $("#events-body").append(
-      row([
-        `${item.step_num ?? "—"} / ${d.stage || item.event}`,
-        item.event,
-        `${d.rank ?? "主控"} / ${d.process_id ?? "—"}`,
-        d.local_seq,
-        d.request_id || "—",
-        d.duration_s === undefined ? "—" : pretty(d.duration_s),
-      ]),
-    );
+    const locate = el("button", "查看样本", "secondary");
+    locate.disabled = item.step_num === null || item.step_num === undefined;
+    locate.addEventListener("click", () => {
+      $("#trace-step").value = item.step_num;
+      resetTraceData();
+      loadTrace().catch((error) => message(error.message, true));
+    });
+    const line = row([
+      `${item.step_num ?? "—"} / ${d.stage || item.event}`,
+      item.event,
+      `${d.rank ?? "主控"} / ${d.process_id ?? "—"}`,
+      d.local_seq,
+      d.request_id || "—",
+      d.duration_s === undefined ? "—" : pretty(d.duration_s),
+      locate,
+    ]);
+    if (item.event === "fail") line.className = "event-fail";
+    $("#events-body").append(line);
   }
   $("#events-next").disabled = !eventCursor;
+  eventGap(page);
 }
 function invalidateRecovery() {
   resumePlan = null;
@@ -640,6 +713,13 @@ async function refresh() {
     else if (view === "running" || view === "results") await detail();
   } finally {
     polling = false;
+    if (needsEventRecovery) {
+      needsEventRecovery = false;
+      if (view === "results" && selected)
+        await loadEvents(false).catch((error) =>
+          message(error.message, true),
+        );
+    }
   }
 }
 for (const tab of document.querySelectorAll("[role=tab]"))
@@ -744,11 +824,11 @@ $("#attempt-choice").addEventListener("change", () => {
 });
 $("#trace-form").addEventListener("submit", (event) => {
   event.preventDefault();
-  resetTrace();
+  resetTraceData();
   loadTrace().catch((e) => message(e.message, true));
 });
 $("#trace-reset").addEventListener("click", () => {
-  resetTrace();
+  resetTraceData();
   loadTrace().catch((e) => message(e.message, true));
 });
 $("#trace-next").addEventListener("click", () =>

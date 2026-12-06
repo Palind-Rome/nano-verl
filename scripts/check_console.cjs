@@ -137,6 +137,11 @@ const packet = (records) => ({
         );
         assert.equal(await page.locator("#group-body tr").count(), 4);
         assert.equal(await page.locator("#token-body tr").count(), 4);
+        assert.equal(await page.locator("#attempts-body tr").count(), 2);
+        assert.match(await page.locator("#attempts-body").innerText(), /A0/);
+        assert.match(await page.locator("#attempts-body").innerText(), /historical/);
+        assert.match(await page.locator("#attempts-body").innerText(), /A1/);
+        assert.match(await page.locator("#attempts-body").innerText(), /current/);
         assert.match(
             await page.locator("#sample-facts").innerText(),
             /0 \/ -1/,
@@ -210,6 +215,7 @@ const packet = (records) => ({
                 evidence_kind: "design-fixture-browser",
                 checks: [
                     "S3 statistics",
+                    "attempt history",
                     "token mask",
                     "two Ranks",
                     "recovery preflight",

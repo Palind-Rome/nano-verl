@@ -13,7 +13,7 @@ uv run --no-sync nano-verl serve --root runs --port 8765
 1. 实验列表：状态、进度、阶段、创建时间；选择已有 Run。
 2. 配置实验：模型/设备/P/G/W、奖励、采样和预算；检查全部输入后启动。
 3. 训练过程：当前 Attempt、检查点来源、清理状态、事件丢失计数、指标曲线和表格。停止请求先确认“停止中”，终态等待保存及清理结果。
-4. 结果与恢复：选择检查点→预检→核对来源/已完成步/可恢复步/重做范围→显式确认。算法变更通过配置草稿创建新 Run。下方按 Attempt/Step/组/样本检索，先看完整组，再看选中样本的 Token/mask/old_logprob、两个 Rank、组统计和 W/M。
+4. 结果与恢复：选择检查点，预检，核对来源、已完成步、可恢复步和重做范围，然后显式确认。算法变更通过配置草稿创建新 Run。下方按 Attempt/Step/组/样本检索，先看完整组，再看选中样本的 Token/mask/old_logprob、两个 Rank、组统计和 W/M。Attempt 历史表保留旧尝试的来源检查点、结束原因和有效性。
 
 原始配置放在折叠区，恢复后的目标总步数来自当前 Attempt；保存的初始配置不因恢复而覆盖。查询默认选择当前有效轨迹，指定历史 Attempt 可查看被重做的记录。显式未提交诊断开关依赖 #18 的统一查询实现。
 
@@ -29,12 +29,12 @@ uv run --no-sync nano-verl serve --root runs --port 8765
 | 归一化 | sample_valid_tokens / rank_valid_tokens / global_valid_tokens / world_size / loss_scale |
 | 记录有效性 | current / historical / uncommitted；record_status / missing_fields |
 | 恢复方案 | checkpoint_id / source_attempt_id / completed_step / recoverable_step / replay_from / errors |
-| 运行与连接 | state / cleanup_status；浏览器最近成功请求时间与连接中断提示 |
+| 运行与连接 | state / cleanup_status，最近成功读取时间、记录更新时间与连接中断提示 |
 | 阶段事件 | stage / event / request_id / rank / process_id / local_seq / duration_s |
 
-必需数值缺失时显示“未记录”，不填零。mask=0 的概率位置显示不适用。阶段耗时采用记录器在同一进程内测得的 duration_s；页面不计算跨进程单调时钟差。
+必需数值缺失时显示“未记录”，不填零。mask=0 的概率位置显示不适用。阶段耗时采用记录器在同一进程内测得的 duration_s。页面不计算跨进程单调时钟差，事件表按持久日志顺序排列。
 
-样本分页固定 snapshot_id，点击“刷新样本截点”才读取新记录；导出使用当前样本截点。连接中断与“筛选下没有记录”分别提示。所有样本、错误和标识用 textContent 渲染，不把模型输出当 HTML。
+样本分页固定 snapshot_id，点击“刷新样本截点”才读取新记录。导出使用当前样本截点。事件表读取最新已记录事件，可按 `request_id` 查看同一请求在控制器和各 Rank 上的阶段链，也可从事件行定位同 Step 样本。训练运行时事件随轮询刷新。连接中断与“筛选下没有记录”分别提示。重连后页面重新读取已记录事件。事件缓冲上限、主控与 Worker 丢失计数、日志 warnings 和最近记录更新时间同时可见。所有样本、错误和标识用 textContent 渲染，不把模型输出当 HTML。
 
 ## 设计样例与截图
 
@@ -53,7 +53,34 @@ npm install --prefix .local/browser --no-save playwright@1.62.1
 NODE_PATH="$PWD/.local/browser/node_modules" node scripts/check_console.cjs
 ```
 
-已有浏览器依赖可通过 PLAYWRIGHT_MODULE 和 CHROMIUM_PATH 指定。截图输出到 `.local/test-results/`。本次另外使用真实单卡记录做了页面读取检查；完整真实浏览器启停/重复确认、断连时训练继续、历史与缺口验收仍由 #19/#20/#25 完成。
+已有浏览器依赖可通过 PLAYWRIGHT_MODULE 和 CHROMIUM_PATH 指定。截图输出到 `.local/test-results/`。
+
+真实训练浏览器验收使用同一脚本启动一次 Tiny CPU Run，覆盖阶段事件、请求过滤、样本 Token、断连时训练继续、重连恢复和停止清理。脚本写出 Web 样本与截图，CLI 查询同一快照后由比较脚本核对。
+
+```sh
+NODE_PATH="$PWD/.local/browser/node_modules" \
+  NANO_CONSOLE_URL=http://127.0.0.1:8765 \
+  node scripts/check_trace_live.cjs
+
+uv run --no-sync nano-verl trace --run-dir runs/<run_id> \
+  --attempt <attempt_id> --step <step> --group <group> --sample <sample> \
+  --snapshot <snapshot_id> --json > .local/test-results/cli-sample-page.json
+
+python3 scripts/compare_trace_json.py \
+  --web .local/test-results/web-sample.json \
+  --cli .local/test-results/cli-sample-page.json \
+  --output .local/test-results/trace-cli.json
+```
+
+真实浏览器截图：
+
+![真实训练样本的 Token、掩码和同组比较](images/console-trace-live.png)
+
+![真实训练阶段事件、请求过滤和事件缺口计数](images/console-trace-events.png)
+
+![浏览器断连时训练继续，页面保留最近读取和记录更新时间](images/console-trace-offline.png)
+
+[机器可读证据](evidence/trace-live-2026-12-06.json)记录 Run/Attempt、快照、请求和样本，不提交运行目录、权重或检查点。
 
 ## API 与边界
 

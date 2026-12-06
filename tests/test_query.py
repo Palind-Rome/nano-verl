@@ -49,6 +49,24 @@ def history(tmp_path):
         ],
         metrics={"error": "capture failed"},
     )
+    records.append_event(
+        "A0",
+        "stage_enter",
+        step_num=2,
+        details={"stage": "rollout", "request_id": "rollout-1", "rank": 1},
+    )
+    records.append_event(
+        "A0",
+        "stage_exit",
+        step_num=2,
+        details={"stage": "rollout", "request_id": "rollout-1", "rank": 1, "duration_s": 0.25},
+    )
+    records.append_event(
+        "A0",
+        "stage_enter",
+        step_num=2,
+        details={"stage": "update", "request_id": "update-1", "rank": 0},
+    )
     records.finish_attempt("A0", "failed", reason="capture failed")
     records.begin_attempt("A1", source_checkpoint=CheckpointRef("C1", "A0", 1))
     records.prepare_step(
@@ -126,6 +144,38 @@ def test_uncommitted_capture_is_opt_in_and_does_not_invent_zero(history, capsys)
         == 0
     )
     assert json.loads(capsys.readouterr().out) == page
+
+
+def test_cli_http_event_request_filter_is_identical(history, capsys):
+    root, records = history
+    args = [
+        "trace",
+        "--run-dir",
+        str(records.path),
+        "--kind",
+        "events",
+        "--attempt",
+        "A0",
+        "--step",
+        "2",
+        "--request",
+        "rollout-1",
+        "--json",
+    ]
+    assert main(args) == 0
+    cli = json.loads(capsys.readouterr().out)
+    with TestClient(create_app(root), base_url="http://127.0.0.1") as client:
+        web = client.get(
+            "/api/runs/sample-run/events",
+            params={
+                "attempt": "A0",
+                "step_num": 2,
+                "request_id": "rollout-1",
+                "snapshot_id": cli["snapshot_id"],
+            },
+        ).json()
+    assert {k: v for k, v in web.items() if k != "events"} == cli
+    assert [row["event"] for row in cli["records"]] == ["stage_enter", "stage_exit"]
 
 
 def test_diagnostic_snapshot_stays_uncommitted_after_later_commit(tmp_path):

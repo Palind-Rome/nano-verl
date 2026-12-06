@@ -39,6 +39,8 @@ def test_static_assets_do_not_load_design_data():
         "trace-step",
         "trace-group",
         "trace-sample",
+        "trace-request",
+        "attempts-body",
         "group-body",
         "token-body",
         "sample-missing",
