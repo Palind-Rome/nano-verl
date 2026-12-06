@@ -14,9 +14,11 @@
 
 `RequestToken = {run_id, attempt_id, step_num, policy_version, request_id}`。
 step_num 从 1 开始，采样 policy_version=step_num−1；request_id 在一次逻辑调用内唯一，重发保留同值。
-`UpdateAck = {token, rank, candidate_version, success, error}`，候选版本等于 step_num。
+`UpdateAck = {token, rank, candidate_version, success, error}`，成功回执的候选版本等于 step_num；失败时无法确定本地状态可为 null。
 期望 Rank 集为 0…W−1。相同 ACK 不多计，冲突 ACK 失败；未知 Rank、旧 Attempt、错 Step/版本隔离。
 同令牌的副作用更新不重复执行；超时/无法确认完成时终止 Attempt，不能通过重试求成功。
+
+独立协议已由 [#8 实现说明](../protocol.md) 定义 RequestToken、UpdateAck、WorkerUpdateGuard 与 StepCommit；当前 Trainer/Worker 调用链尚未接入，不能将协议测试结果写成端到端训练验收。
 
 ## 样本记录 schema 2
 
