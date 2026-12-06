@@ -17,7 +17,7 @@ python3 scripts/branch.py start feat/任务编号-简述
 ```
 
 环境为 Linux、Python 3.11/3.12、uv 0.12.5。普通检查使用锁定的 CPU 依赖，不下载模型、不访问服务器。
-任务分支从 dev 开始，只合入 dev；发布为 dev → main。至少另一位成员批准后合并。
+任务分支从 dev 开始，只合入 dev；发布为 dev → main。自查和必需 CI 通过后可合并；按用户要求不再强制等待他人批准。
 
 ## 当前基础与待实现目标
 

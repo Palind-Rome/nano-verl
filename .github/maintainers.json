@@ -3,6 +3,7 @@
   "defaultBranch": "main",
   "integrationBranch": "dev",
   "triage": "Palind-Rome",
+  "requiredApprovals": 0,
   "members": {
     "Palind-Rome": {"area": "core", "reviewer": "Aphrody-Dy"},
     "Aphrody-Dy": {"area": "algorithm", "reviewer": "Palind-Rome"},

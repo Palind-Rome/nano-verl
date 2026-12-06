@@ -36,7 +36,7 @@ helper 检查干净工作区，fetch 并快进 dev；本地 dev 分叉时拒绝�
 
 ## 首次启用
 
-治理 PR 由另一成员审查合入 dev，随后按 [启用任务](roadmap.md) 提交 `dev → main` 治理发布 PR。
+治理 PR 按当前策略在自查和 CI 通过后合入 dev，随后按 [启用任务](roadmap.md) 提交 `dev → main` 治理发布 PR。
 Issues 事件、workflow_run 和手动工作流入口需要 YAML 已存在于默认分支 main。文件在任务分支上不等于已经启用。
 首次治理 Issue 在自动化启用前不会自动关闭；合并后执行 `make task-finish PR=实际编号`。
 标签可用 `make repo-sync` 重放。原有四项必需检查名称保留，Branch policy 内增加元数据验证。

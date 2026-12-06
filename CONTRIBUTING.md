@@ -51,13 +51,13 @@ gh pr create --base dev --head feat/编号-简述 --body-file /tmp/pr-body.md
 复制 [PR 模板](.github/pull_request_template.md)，填写实际命令、结果、风险、未验证事项。
 正文单独一行 `Closes #编号`；PR 与 Issue 负责人、type、area 一致。
 Agent 辅助的 PR 添加 `agent:assisted` 并填写 Agent 记录，关联 Issue 必须有 `agent:ready`。
-PR 必须通过分支/元数据、两个 Python 版本的质量检查、打包检查，并获至少一位非作者成员批准。
+PR 必须通过分支/元数据、两个 Python 版本的质量检查和打包检查。按用户 2026-12-06 指令，不再要求其他成员批准后才能合并；审查保留为可选反馈。
 依赖更新也需要关联工程任务；不要关闭检查来迁就机器人 PR。
 
 ## 合并与完成
 
-其他成员完成审查后合入 dev。GitHub 原生关闭关键词只作用于默认分支 main；本项目在 dev 合并后的 CI 成功后检查审查证据并关闭任务。
-首次启用前或自动化失败时，由成员执行 `make task-finish PR=编号`，它会核对实际合并及审查记录。
+负责人或代理自查、验证通过后合入 dev。GitHub 原生关闭关键词只作用于默认分支 main；本项目在 dev 合并后的 CI 成功后检查合并与 CI 证据并关闭任务。
+首次启用前或自动化失败时，由成员执行 `make task-finish PR=编号`，它会核对实际合并与成功的 CI。
 前置任务关闭后，负责人检查集成状态，再执行 `make task-ready ISSUE=编号`。
 发布通过独立的 `dev → main` PR。发布和首次启用见 [交付说明](docs/releasing.md)。
 
