@@ -37,7 +37,7 @@ def reward_answer(response: str, answer: str) -> float:
     return float(predicted is not None and expected is not None and predicted == expected)
 
 
-def load_dataset(path: str | None = None) -> list[dict[str, str]]:
+def load_dataset(path: str | None = None, *, numeric_answers: bool = True) -> list[dict[str, str]]:
     """读取 JSON 数组或 JSONL；None 提供无需联网的确定性算术样例。
 
     每行需要非空字符串 prompt/answer；id 缺省时由行号生成。拒绝重复 ID、
@@ -76,8 +76,14 @@ def load_dataset(path: str | None = None) -> list[dict[str, str]]:
             raise ValueError(f"dataset record {index} has an empty, invalid or duplicate id")
         if not isinstance(prompt, str) or not prompt.strip():
             raise ValueError(f"dataset record {index} needs a non-empty prompt string")
-        if _numeric_answer(answer) is None:
-            raise ValueError(f"dataset record {index} needs a numeric answer string")
+        if (
+            not isinstance(answer, str)
+            or not answer.strip()
+            or (numeric_answers and _numeric_answer(answer) is None)
+        ):
+            raise ValueError(
+                f"dataset record {index} needs a {'numeric ' if numeric_answers else ''}answer string"
+            )
         seen.add(identifier)
         result.append({"id": identifier, "prompt": prompt, "answer": answer})
     return result

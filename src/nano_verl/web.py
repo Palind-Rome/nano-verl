@@ -53,6 +53,7 @@ _ALLOWED_CONFIG = {
     "update_epochs",
     "swanlab_project",
     "swanlab_mode",
+    "reward_rule",
 }
 
 
