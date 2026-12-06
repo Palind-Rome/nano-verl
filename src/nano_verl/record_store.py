@@ -623,11 +623,17 @@ class RecordStore:
         snapshot_id=None,
         cursor=None,
         limit=100,
+        include_uncommitted=False,
     ):
         require(kind in ("samples", "metrics", "events", "attempts"), "unknown query kind")
         identifier(attempt, "attempt selector")
         integer(limit, "limit", 1)
         require(limit <= 1000, "limit must be <= 1000")
+        require(type(include_uncommitted) is bool, "include_uncommitted must be boolean")
+        require(
+            not include_uncommitted or attempt != "current",
+            "uncommitted diagnostics require an explicit Attempt or all",
+        )
         if step_num is not None:
             integer(step_num, "step_num", 1)
         for name, value in (("group_id", group_id), ("sample_id", sample_id)):
@@ -636,7 +642,7 @@ class RecordStore:
                 require(kind == "samples", "group/sample filters require samples")
         require(kind != "attempts" or step_num is None, "attempt metadata has no step filter")
         query_hash = hashlib.sha256(
-            canonical([kind, attempt, step_num, group_id, sample_id])
+            canonical([kind, attempt, step_num, group_id, sample_id, include_uncommitted])
         ).hexdigest()
         last = 0
         if cursor is not None:
@@ -690,6 +696,7 @@ class RecordStore:
                     group_id,
                     sample_id,
                     attempt == "current",
+                    include_uncommitted,
                 )
                 missing = (
                     None
@@ -716,7 +723,19 @@ class RecordStore:
             }
 
     def _query_rows(
-        self, c, kind, selected, current, seq, last, limit, step, group, sample, effective
+        self,
+        c,
+        kind,
+        selected,
+        current,
+        seq,
+        last,
+        limit,
+        step,
+        group,
+        sample,
+        effective,
+        include_uncommitted=False,
     ):
         if kind == "attempts":
             sql = "SELECT * FROM attempts WHERE created_seq<=? AND created_seq>?"
@@ -749,8 +768,11 @@ class RecordStore:
             SELECT 1 FROM lineage l WHERE l.view_attempt=? AND l.step=r.step
             AND l.source_attempt=r.attempt AND l.committed_seq<=?) AS live
             FROM records r JOIN steps s ON s.attempt=r.attempt AND s.step=r.step
-            WHERE r.kind=? AND s.committed_seq<=? AND r.id>?"""
+            WHERE r.kind=? AND s.prepared_seq<=? AND r.id>?"""
         args = [current, seq, kind, seq, last]
+        if not include_uncommitted:
+            sql += " AND s.committed_seq<=?"
+            args.append(seq)
         if effective:
             sql += " AND EXISTS(SELECT 1 FROM lineage l WHERE l.view_attempt=? AND l.step=r.step AND l.source_attempt=r.attempt AND l.committed_seq<=?)"
             args.extend([selected, seq])
@@ -765,8 +787,14 @@ class RecordStore:
         return [
             {
                 **decode(r["data"]),
-                "validity": "current" if r["live"] else "historical",
-                "committed_seq": r["committed_seq"],
+                "validity": "uncommitted"
+                if r["committed_seq"] is None or r["committed_seq"] > seq
+                else "current"
+                if r["live"]
+                else "historical",
+                "committed_seq": r["committed_seq"]
+                if r["committed_seq"] is not None and r["committed_seq"] <= seq
+                else None,
             }
             for r in fetched
         ], [r["id"] for r in fetched]

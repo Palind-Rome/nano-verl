@@ -7,6 +7,23 @@ from pathlib import Path
 from nano_verl.record_store import RecordStore
 
 
+class TraceQuery:
+    """Read only persisted data; CLI and HTTP use the identical page contract."""
+
+    def __init__(self, run_dir):
+        self.records = RecordStore(run_dir)
+
+    def page(self, kind="samples", **filters):
+        return self.records.query(kind, **filters)
+
+    def metadata(self, snapshot_id=None):
+        summary = self.records.summary(snapshot_id)
+        page = self.records.query(
+            "attempts", attempt="all", snapshot_id=summary["snapshot_id"], limit=1000
+        )
+        return {**summary, "attempts": page["records"], "next_cursor": page["next_cursor"]}
+
+
 def export_run(run_dir, destination, *, snapshot_id=None):
     path, destination = Path(run_dir), Path(destination)
     if path.is_symlink() or not path.is_dir():
