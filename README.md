@@ -40,6 +40,20 @@ Web 默认监听 127.0.0.1，生产页面只读取真实记录，不注入演示
 真实 Ray CPU 集成需显式 `make integration`；GPU 验收和服务器使用另行获得用户授权。
 模型从固定本地目录加载，默认禁止网络下载与远程自定义代码。
 
+## 导出与派生
+
+导出绑定一个固定记录截点，包含 Attempt 历史、失败诊断、样本、指标、事件、检查点清单和来源信息。归档不包含权重、凭据或本地绝对路径。
+
+```sh
+nano-verl export --run-dir runs/example --destination /tmp/example.zip
+nano-verl trace --archive /tmp/example.zip --kind samples --attempt A0 --step 6 --json
+nano-verl trace --archive /tmp/example.zip --kind checkpoints --json
+nano-verl derive --run-dir runs/example --changes '{"reward_rule": "exact_match"}' --description "比较奖励规则" --destination /tmp/variant.json
+nano-verl train --config /tmp/variant.json --output runs
+```
+
+`derive` 只生成新配置草稿并记录基线 Run、字段差异和说明，原 Run 保持不变。奖励、算法或模型变化通过新配置启动独立 Run，恢复入口拒绝这类变化。
+
 ## 开发资料
 
 - [四人分工、可立即开始任务与依赖](docs/roadmap.md)
