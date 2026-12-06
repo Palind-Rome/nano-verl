@@ -1,5 +1,7 @@
 # cloudlet 协作流程调研与适配
 
+> 本页保留初始调研。用户于 2026-12-06 取消强制非作者审批；当前策略以 CONTRIBUTING.md 和 requiredApprovals=0 为准，CI 和任务追溯仍保留。
+
 调研日期：2026-11-23。源仓库 [wendaining/cloudlet](https://github.com/wendaining/cloudlet)，固定提交 `e7f903191681ab14c72e7529be07697e05b2d7ba`。
 已读取 AGENTS.md、CONTRIBUTING.md、全部 .githooks/.github 内容，以及它们调用的脚本和 docs/agents.md、workflow.md、releases.md、Makefile。
 这里只参考协作方法，未移植 Go 服务或其 Docker/运行时产品代码。

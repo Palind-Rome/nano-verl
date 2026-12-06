@@ -1,4 +1,4 @@
-# Review routing; approvals still require a non-author member.
+# Optional review routing; mandatory approvals disabled by user on 2026-12-06.
 * @Palind-Rome @onnisama
 /AGENTS.md @Palind-Rome @onnisama
 /CONTRIBUTING.md @Palind-Rome @onnisama

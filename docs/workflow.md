@@ -26,11 +26,11 @@ blocked/triage 不保留 agent:ready。准备任务时检查开放状态、成�
 PR policy 与必需的 Branch policy 都检查实时元数据；修正 Issue 后重跑失败工作流。
 依赖更新也需工程 Issue 和负责人，机器人分支按既有 dependabot/ 命名接受审查。
 训练、恢复、存储的语义变化须附对应真实集成证据；Agent 生成的说明不能代替证据。
-至少一位非作者成员批准最新提交，讨论解决、必需检查通过，再用 GitHub merge commit 合并。
+用户于 2026-12-06 取消必须等待非作者批准的门槛。自查、处理实际反馈、必需检查通过后，用 GitHub merge commit 合并。
 
-合入 dev 时 GitHub 原生 Closes 不关闭 Issue。dev 的 push CI 成功后，受限的 Issue coordination 从默认分支运行，读取关联的已合并 PR，核对另一成员对 head 的批准，再关闭该任务。
+合入 dev 时 GitHub 原生 Closes 不关闭 Issue。dev 的 push CI 成功后，受限的 Issue coordination 从默认分支运行，读取关联的已合并 PR，按 requiredApprovals 配置检查当前策略，再关闭该任务；目前为 0。
 该操作仅修改 Issue 元数据，不读取 PR 构建制品、不运行 PR 代码、不自动合并。
-第一次启用或补偿失败时执行 `make task-finish PR=编号`；缺少合并或审批证据会拒绝。
+第一次启用或补偿失败时执行 `make task-finish PR=编号`；缺少合并或成功 CI 证据会拒绝。
 
 ## Workflow 分工
 
@@ -49,7 +49,7 @@ Actions 固定完整 commit，依赖锁定，作业有超时，权限显式最�
 
 ## 远端保护
 
-2026-11-23 读取远端实际配置：dev/main 均禁止强推、删除，管理员同样受约束，至少一位批准，过期审批失效且讨论须解决。
+2026-12-06 按用户要求将 dev/main 强制审批数改为 0；仍禁止强推、删除，管理员同样受约束，讨论须解决。
 必需检查是 Branch policy、Quality (Python 3.11)、Quality (Python 3.12)、Build package。dev 要求最新基线，main 不要求把发布 merge commit 反合入 dev。
 本次保留这些设置。hooks 可以绕过，不能代替服务端保护。`make repo-sync` 只同步标签与 merge-only 设置，不修改保护规则、不启用自动删除 dev。
 后续若更改 required checks，先让新检查成功出现，再修改远端，避免挂起所有 PR。
