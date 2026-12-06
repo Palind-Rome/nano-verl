@@ -95,6 +95,14 @@ def test_same_snapshot_query_paging_and_export(console):
     assert {k: v for k, v in page.items() if k != "samples"} == expected
     assert page["records"][0]["response"].startswith("<script>")
     assert client.get("/api/runs/saved/samples?limit=0").status_code == 422
+    assert (
+        client.get("/api/runs/saved/samples", params={"request_id": "rollout-1"}).status_code
+        == 422
+    )
+    assert (
+        client.get("/api/runs/saved/events", params={"request_id": "rollout-1"}).status_code
+        == 200
+    )
     assert client.get("/api/runs/saved/attempts").json()["records"][0]["state"] == "completed"
     response = client.get("/api/runs/saved/export", params={"snapshot_id": expected["snapshot_id"]})
     assert response.status_code == 200

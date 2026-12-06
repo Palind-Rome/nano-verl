@@ -512,7 +512,7 @@ footer {
 }
 .filters {
   display: grid;
-  grid-template-columns: 2fr 1fr 1.3fr 1.3fr auto;
+  grid-template-columns: 2fr 1fr 1.2fr 1.2fr 1.5fr auto;
   align-items: end;
   gap: 12px;
 }
@@ -565,6 +565,10 @@ footer {
 }
 .event-panel {
   margin-top: 24px;
+}
+.event-panel tr.event-fail {
+  background: #fff1f0;
+  color: #a13331;
 }
 h4 {
   font-size: 14px;
