@@ -154,3 +154,32 @@ def test_cli_uses_same_status_and_explicit_resume_confirmation(app, capsys):
     assert main(["trace", "--run-dir", directory, "--step", "1", "--json"]) == 0
     page = json.loads(capsys.readouterr().out)
     assert page == app.trace("cli", step_num=1)
+
+
+def test_reward_derivation_creates_an_independent_real_run(app):
+    app.start(config(steps=1), run_id="baseline")
+    assert_clean(app, "baseline", "completed")
+    baseline = app.path("baseline")
+    journal = {path: path.read_bytes() for path in RecordStore(baseline).journal_paths()}
+    snapshot = RecordStore(baseline).snapshot()
+    config_before = (baseline / "config.json").read_bytes()
+
+    draft = app.derive(
+        "baseline", {"reward_rule": "exact_match"}, description="compare reward rules"
+    )
+    assert draft["baseline_run_id"] == "baseline"
+    assert draft["changes"] == [
+        {"field": "reward_rule", "before": "numeric_answer", "after": "exact_match"}
+    ]
+    app.start(draft["config"], run_id="variant", provenance=draft)
+    assert_clean(app, "variant", "completed")
+
+    assert app.status("baseline")["state"] == "completed"
+    assert RecordStore(baseline).snapshot() == snapshot
+    assert {path: path.read_bytes() for path in RecordStore(baseline).journal_paths()} == journal
+    assert (baseline / "config.json").read_bytes() == config_before
+    provenance = json.loads((app.path("variant") / "run.json").read_text())["provenance"]
+    assert provenance["baseline_run_id"] == "baseline"
+    assert provenance["changes"] == draft["changes"]
+    variant = json.loads((app.path("variant") / "config.json").read_text())
+    assert variant["reward_rule"] == "exact_match"
