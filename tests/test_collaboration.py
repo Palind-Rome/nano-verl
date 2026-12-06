@@ -188,7 +188,8 @@ def test_task_completion_requires_current_review_and_merged_ci(pr):
             ]
         )
     ]
-    validate_completion(pr, reviews, checks)
+    validate_completion(pr, [], checks)
+    validate_completion(pr, reviews, checks, required_approvals=1)
     for changed_reviews in [
         [],
         [{"user": {"login": "Palind-Rome"}, "state": "APPROVED", "commit_id": "head"}],
@@ -197,7 +198,7 @@ def test_task_completion_requires_current_review_and_merged_ci(pr):
         + [{"user": {"login": "onnisama"}, "state": "CHANGES_REQUESTED", "commit_id": "head"}],
     ]:
         with pytest.raises(ValueError):
-            validate_completion(pr, changed_reviews, checks)
+            validate_completion(pr, changed_reviews, checks, required_approvals=1)
     for changed_checks in [
         [],
         checks[:-1],

@@ -9,16 +9,16 @@ Branch policy 包含原分支路径/历史检查和新增实时 Issue/PR 元数�
 
 ## 首次启用
 
-治理 PR 由其他成员审查合入 dev，再通过独立的 dev → main PR 将工作流放入默认分支。
+治理 PR 在自查和 CI 通过后合入 dev，再通过独立的 dev → main PR 将工作流放入默认分支。
 Issues/workflow_run/手动入口仅在默认分支具备 YAML 后生效；启用前用本地 make agent-brief、make task-ready、make task-finish 执行相同逻辑。
 这是治理配置的启用，不表示产品达到期末验收。
-原有受保护分支不能由 Agent 直接推送、绕过批准或临时关闭规则。
+Agent 不直接推送受保护分支，不绕过 CI；用户已将强制批准数设置为 0。
 
 ## 产品版本
 
 1. 完成 [验收矩阵](requirements/traceability.md) 中 Must 证据。后续 Part III 发布后核对差异。
 2. 建工程 Issue，任务分支更新 pyproject.toml、uv.lock、安装/演示说明和证据索引，PR 合入 dev。
-3. 建发布 Issue；从同仓库 dev 向 main 创建 PR，使用相同任务元数据规则，另一成员审查并 merge commit。
+3. 建发布 Issue；从同仓库 dev 向 main 创建 PR，使用相同任务元数据规则，自查与 CI 通过后 merge commit。
 4. 维护者在 main 手动运行 Release package，输入与项目版本一致的新标签，例如 v0.1.0。
 5. 流程验证 main、标签未存在、版本匹配；对该提交执行完整普通 CI 和真实 CPU 集成。
 6. Delivery 下载同次运行的制品，校验 SHA256SUMS，创建绑定该提交的草稿 GitHub Release。
@@ -42,4 +42,4 @@ sha256sum --check SHA256SUMS
 
 CI 只读，Issue coordination 仅写 Issue 元数据，Delivery 才有 contents 写权限。
 不需要模型服务密钥或 SSH 密钥。所有外部 Actions 固定完整 commit，由 Dependabot 每周提更新并走同样审查。
-远端保护实际状态及手动确认方法见 [协作流程](workflow.md)。没有完成真人审批的 PR 保持开放，不描述为已经生效。
+远端保护实际状态及手动确认方法见 [协作流程](workflow.md)。未实际合并的 PR 不描述为已经生效；当前不要求真人审批。
