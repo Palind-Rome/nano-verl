@@ -174,6 +174,8 @@ let token = "";
     await context.setOffline(true);
     await page.locator("#connection.offline").waitFor();
     assert.match(await page.locator("#connection").innerText(), /连接中断/);
+    await page.locator("#connection").scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(output, "console-trace-offline.png") });
     await sleep(5000);
     const during = (await request(`/api/runs/${encodeURIComponent(run)}`)).status;
     assert.equal(during.attempt_id, before.attempt_id);
@@ -185,6 +187,8 @@ let token = "";
     );
     assert.match(await page.locator("#connection").innerText(), /已连接/);
     await page.locator("#events-body tr").first().waitFor();
+    await page.locator(".event-panel").scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(output, "console-trace-events.png") });
 
     let cli = null;
     if (process.env.NANO_CLI_JSON) {
@@ -215,7 +219,11 @@ let token = "";
         "reconnect reloads persisted events",
         ...(cli ? ["same sample CLI JSON"] : []),
       ],
-      screenshot: "console-trace-live.png",
+      screenshots: [
+        "console-trace-live.png",
+        "console-trace-offline.png",
+        "console-trace-events.png",
+      ],
     };
     fs.writeFileSync(path.join(output, "trace-live.json"), JSON.stringify(evidence, null, 2));
     console.log(JSON.stringify(evidence));
