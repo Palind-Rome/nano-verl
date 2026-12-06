@@ -1,0 +1,280 @@
+{
+  "evidence_kind": "design-fixture",
+  "description": "作业二 §6 的 R1/A1/6/G2/S3 演算示例；合成记录，未执行训练",
+  "snapshot_id": "design-fixture-r1-a1-step6",
+  "rows": [
+    {
+      "schema_version": 2,
+      "run_id": "r1",
+      "attempt_id": "A1",
+      "step_num": 6,
+      "group_id": "G2",
+      "sample_id": "S1",
+      "prompt_id": "P2",
+      "prompt": "2+2=",
+      "answer": "4",
+      "response": "4",
+      "sampling_version": 5,
+      "rollout_rank": 0,
+      "update_rank": 1,
+      "token_ids": [
+        1,
+        2,
+        3,
+        3,
+        3,
+        0
+      ],
+      "attention_mask": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "response_mask": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "old_logprob": [
+        null,
+        null,
+        -0.69,
+        -0.69,
+        -0.69,
+        null
+      ],
+      "reward": 1,
+      "group_mean": 0.5,
+      "group_std": 0.5,
+      "advantage": 0.9999999800000003,
+      "epsilon": 1e-08,
+      "reward_rule": "numeric_answer",
+      "sample_valid_tokens": 3,
+      "rank_valid_tokens": 6,
+      "global_valid_tokens": 8,
+      "world_size": 2,
+      "loss_scale": 0.25,
+      "record_status": "complete",
+      "missing_fields": [],
+      "validity": "current",
+      "committed_seq": 20
+    },
+    {
+      "schema_version": 2,
+      "run_id": "r1",
+      "attempt_id": "A1",
+      "step_num": 6,
+      "group_id": "G2",
+      "sample_id": "S2",
+      "prompt_id": "P2",
+      "prompt": "2+2=",
+      "answer": "4",
+      "response": "4",
+      "sampling_version": 5,
+      "rollout_rank": 0,
+      "update_rank": 1,
+      "token_ids": [
+        1,
+        2,
+        3,
+        3,
+        3,
+        0
+      ],
+      "attention_mask": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "response_mask": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "old_logprob": [
+        null,
+        null,
+        -0.69,
+        -0.69,
+        -0.69,
+        null
+      ],
+      "reward": 1,
+      "group_mean": 0.5,
+      "group_std": 0.5,
+      "advantage": 0.9999999800000003,
+      "epsilon": 1e-08,
+      "reward_rule": "numeric_answer",
+      "sample_valid_tokens": 3,
+      "rank_valid_tokens": 6,
+      "global_valid_tokens": 8,
+      "world_size": 2,
+      "loss_scale": 0.25,
+      "record_status": "complete",
+      "missing_fields": [],
+      "validity": "current",
+      "committed_seq": 20
+    },
+    {
+      "schema_version": 2,
+      "run_id": "r1",
+      "attempt_id": "A1",
+      "step_num": 6,
+      "group_id": "G2",
+      "sample_id": "S3",
+      "prompt_id": "P2",
+      "prompt": "2+2=",
+      "answer": "4",
+      "response": "3",
+      "sampling_version": 5,
+      "rollout_rank": 1,
+      "update_rank": 0,
+      "token_ids": [
+        1,
+        2,
+        3,
+        0
+      ],
+      "attention_mask": [
+        1,
+        1,
+        1,
+        0
+      ],
+      "response_mask": [
+        0,
+        0,
+        1,
+        0
+      ],
+      "old_logprob": [
+        null,
+        null,
+        -0.69,
+        null
+      ],
+      "reward": 0,
+      "group_mean": 0.5,
+      "group_std": 0.5,
+      "advantage": -0.9999999800000003,
+      "epsilon": 1e-08,
+      "reward_rule": "numeric_answer",
+      "sample_valid_tokens": 1,
+      "rank_valid_tokens": 2,
+      "global_valid_tokens": 8,
+      "world_size": 2,
+      "loss_scale": 0.25,
+      "record_status": "complete",
+      "missing_fields": [],
+      "validity": "current",
+      "committed_seq": 20
+    },
+    {
+      "schema_version": 2,
+      "run_id": "r1",
+      "attempt_id": "A1",
+      "step_num": 6,
+      "group_id": "G2",
+      "sample_id": "S4",
+      "prompt_id": "P2",
+      "prompt": "2+2=",
+      "answer": "4",
+      "response": "3",
+      "sampling_version": 5,
+      "rollout_rank": 1,
+      "update_rank": 0,
+      "token_ids": [
+        1,
+        2,
+        3,
+        0
+      ],
+      "attention_mask": [
+        1,
+        1,
+        1,
+        0
+      ],
+      "response_mask": [
+        0,
+        0,
+        1,
+        0
+      ],
+      "old_logprob": [
+        null,
+        null,
+        -0.69,
+        null
+      ],
+      "reward": 0,
+      "group_mean": 0.5,
+      "group_std": 0.5,
+      "advantage": -0.9999999800000003,
+      "epsilon": 1e-08,
+      "reward_rule": "numeric_answer",
+      "sample_valid_tokens": 1,
+      "rank_valid_tokens": 2,
+      "global_valid_tokens": 8,
+      "world_size": 2,
+      "loss_scale": 0.25,
+      "record_status": "complete",
+      "missing_fields": [],
+      "validity": "current",
+      "committed_seq": 20
+    }
+  ],
+  "status": {
+    "run_id": "r1",
+    "attempt_id": "A1",
+    "state": "completed",
+    "phase": "idle",
+    "completed_step": 6,
+    "total_steps": 6,
+    "cleanup_status": "succeeded",
+    "dropped_events": 0,
+    "worker_dropped_events": [
+      0,
+      0
+    ],
+    "source_checkpoint": {
+      "checkpoint_id": "C5",
+      "attempt_id": "A0",
+      "step_num": 5
+    },
+    "snapshot_id": "design-fixture-r1-a1-step6",
+    "design_fixture": true
+  },
+  "attempts": [
+    {
+      "attempt_id": "A0",
+      "state": "failed",
+      "validity": "historical"
+    },
+    {
+      "attempt_id": "A1",
+      "state": "completed",
+      "validity": "current"
+    }
+  ],
+  "checkpoints": [
+    {
+      "checkpoint_id": "C5",
+      "step_num": 5,
+      "source_attempt_id": "A0",
+      "integrity_checked": false
+    }
+  ]
+}
