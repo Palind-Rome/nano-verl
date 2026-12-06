@@ -30,7 +30,7 @@ from nano_verl._record_journal import (
 )
 
 __all__ = ["CheckpointRef", "RecordStore", "RecordStoreError"]
-INDEX_VERSION = 1
+INDEX_VERSION = 2
 
 SCHEMA = """
 CREATE TABLE meta (value TEXT NOT NULL);
@@ -51,7 +51,8 @@ CREATE TABLE lineage (
     view_attempt TEXT NOT NULL, step INTEGER NOT NULL, source_attempt TEXT NOT NULL,
     committed_seq INTEGER NOT NULL, PRIMARY KEY(view_attempt, step));
 CREATE TABLE events (
-    seq INTEGER PRIMARY KEY, attempt TEXT NOT NULL, step INTEGER, data TEXT NOT NULL);
+    seq INTEGER PRIMARY KEY, attempt TEXT NOT NULL, step INTEGER,
+    request_id TEXT, data TEXT NOT NULL);
 """
 
 
@@ -309,7 +310,7 @@ class RecordStore:
             "attempt_finished": {"kind", "attempt_id", "state", "reason"},
             "event": {"kind", "attempt_id", "event", "step_num", "details"},
         }
-        kind, attempt = p.get("kind"), p.get("attempt_id")
+        kind, attempt, request_id = p.get("kind"), p.get("attempt_id"), None
         require(
             isinstance(kind, str) and kind in fields and set(p) == fields[kind],
             "invalid event fields",
@@ -500,10 +501,19 @@ class RecordStore:
             if p["step_num"] is not None:
                 integer(p["step_num"], "step_num", 1)
             require(isinstance(p["details"], dict), "event details must be an object")
+            request_id = p["details"].get("request_id")
+            if request_id is not None:
+                identifier(request_id, "request_id")
         connection.execute("INSERT INTO frames VALUES (?,?)", (seq, frame["digest"]))
         connection.execute(
-            "INSERT INTO events VALUES (?,?,?,?)",
-            (seq, attempt, p.get("step_num"), canonical(event).decode()),
+            "INSERT INTO events VALUES (?,?,?,?,?)",
+            (
+                seq,
+                attempt,
+                p.get("step_num"),
+                request_id if kind == "event" else None,
+                canonical(event).decode(),
+            ),
         )
         return None
 
@@ -620,6 +630,7 @@ class RecordStore:
         step_num=None,
         group_id=None,
         sample_id=None,
+        request_id=None,
         snapshot_id=None,
         cursor=None,
         limit=100,
@@ -640,9 +651,14 @@ class RecordStore:
             if value is not None:
                 identifier(value, name)
                 require(kind == "samples", "group/sample filters require samples")
+        if request_id is not None:
+            identifier(request_id, "request_id")
+            require(kind == "events", "request_id filter requires events")
         require(kind != "attempts" or step_num is None, "attempt metadata has no step filter")
         query_hash = hashlib.sha256(
-            canonical([kind, attempt, step_num, group_id, sample_id, include_uncommitted])
+            canonical(
+                [kind, attempt, step_num, group_id, sample_id, request_id, include_uncommitted]
+            )
         ).hexdigest()
         last = 0
         if cursor is not None:
@@ -695,6 +711,7 @@ class RecordStore:
                     step_num,
                     group_id,
                     sample_id,
+                    request_id,
                     attempt == "current",
                     include_uncommitted,
                 )
@@ -734,6 +751,7 @@ class RecordStore:
         step,
         group,
         sample,
+        request,
         effective,
         include_uncommitted=False,
     ):
@@ -762,6 +780,9 @@ class RecordStore:
             if step is not None:
                 sql += " AND step=?"
                 args.append(step)
+            if request is not None:
+                sql += " AND request_id=?"
+                args.append(request)
             fetched = c.execute(sql + " ORDER BY seq LIMIT ?", [*args, limit]).fetchall()
             return [decode(r["data"]) for r in fetched], [r["seq"] for r in fetched]
         sql = """SELECT r.*,s.committed_seq,EXISTS(
