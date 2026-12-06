@@ -31,7 +31,13 @@ def local_ray():
     """Share only the Ray runtime; every contract creates new worker processes."""
     if ray.is_initialized():
         pytest.fail("distributed contracts require a process without an existing Ray runtime")
-    ray.init(address="local", num_cpus=2, include_dashboard=False, log_to_driver=False)
+    ray.init(
+        address="local",
+        num_cpus=2,
+        object_store_memory=128 * 1024 * 1024,
+        include_dashboard=False,
+        log_to_driver=False,
+    )
     try:
         yield
     finally:

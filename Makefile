@@ -21,7 +21,7 @@ test:
 	HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 CUDA_VISIBLE_DEVICES='' uv run --no-sync pytest tests/test_algorithms.py tests/test_data.py --junitxml=.local/test-results/numerics.xml
 integration:
 	mkdir -p .local/test-results
-	HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 CUDA_VISIBLE_DEVICES='' RAY_USAGE_STATS_ENABLED=0 OMP_NUM_THREADS=1 uv run --no-sync pytest -m 'integration and not gpu' --junitxml=.local/test-results/integration.xml
+	HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 CUDA_VISIBLE_DEVICES='' RAY_USAGE_STATS_ENABLED=0 RAY_ENABLE_UV_RUN_RUNTIME_ENV=0 OMP_NUM_THREADS=1 uv run --no-sync pytest -m 'integration and not gpu' --junitxml=.local/test-results/integration.xml
 build:
 	uv run --no-sync python -m build --no-isolation
 	python3 scripts/check_package.py
