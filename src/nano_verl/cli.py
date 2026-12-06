@@ -67,6 +67,9 @@ def export_run(run_dir: Path, destination: Path) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Single-node workers use this already-synchronized project environment.
+    # Ray's uv hook otherwise copies --no-sync into a package without .venv.
+    os.environ["RAY_ENABLE_UV_RUN_RUNTIME_ENV"] = "0"
     args = parser().parse_args(argv)
     store = None
     try:
