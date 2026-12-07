@@ -217,3 +217,41 @@ def test_corrupt_latest_falls_back_to_previous_valid_checkpoint(store):
     publish(store, "C6", step=6)
     (store.root / "C6/rank_0001/rng.pt").write_bytes(b"corrupt")
     assert store.latest()["checkpoint_id"] == "C5"
+
+
+@pytest.mark.parametrize(
+    ("boundary", "expected_step"),
+    [
+        pytest.param(1, 5, id="rank-0-only"),
+        pytest.param(2, 5, id="both-ranks"),
+        pytest.param(3, 5, id="cursor-written"),
+        pytest.param(4, 5, id="manifest-pending"),
+        pytest.param(5, 6, id="manifest-published"),
+        pytest.param(6, 5, id="published-rank-corrupt"),
+    ],
+)
+def test_assignment_two_checkpoint_boundaries(store, tmp_path, boundary, expected_step):
+    publish(store)
+    publish(store, "C6", step=6)
+    # Replay each disk image using a genuine manifest and its matching payload.
+    # Leave the latest pointer at C6, including for partial and corrupt images.
+    candidate = store.root / "C6"
+    complete = tmp_path / "complete-C6"
+    candidate.rename(complete)
+    candidate.mkdir()
+    for name in ("rank_0000", "rank_0001", "cursor.json")[:boundary]:
+        (complete / name).rename(candidate / name)
+    if boundary >= 4:
+        (complete / "manifest.json").rename(candidate / "manifest.pending")
+    if boundary >= 5:
+        (candidate / "manifest.pending").rename(candidate / "manifest.json")
+    if boundary == 6:
+        # Retain the byte count so only integrity verification detects the change.
+        with (candidate / "rank_0001/rng.pt").open("r+b") as stream:
+            stream.write(b"!")
+
+    reopened = CheckpointStore(store.root.parent)
+    assert reopened.latest()["step_num"] == expected_step
+    assert [item["step_num"] for item in reopened.discover()] == (
+        [5, 6] if expected_step == 6 else [5]
+    )
