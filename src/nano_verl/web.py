@@ -111,6 +111,10 @@ def create_app(root: Path):
     def runs():
         return {"runs": service.list_runs()}
 
+    @app.get("/api/command-state")
+    def command_state():
+        return {"blocker": service.command_blocker()}
+
     @app.post("/api/runs", status_code=201)
     async def start(request: Request):
         body = await _body(request)
@@ -181,6 +185,8 @@ def create_app(root: Path):
     @app.post("/api/runs/{run_id}/preflight")
     async def preflight(run_id: str, request: Request):
         body = await _body(request)
+        saved = json.loads((service.path(run_id) / "config.json").read_text())
+        _validate_config(saved)
         return await run_in_threadpool(
             service.preflight_resume,
             run_id,

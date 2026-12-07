@@ -47,6 +47,7 @@ class RunController:
         self.swanlab = None
         self.last_saved_step = None
         self.fault = self.plan.get("fault_plan") or {}
+        self.failure_reason = None
 
     def status(self, **changes):
         status = json.loads((self.path / "status.json").read_text())
@@ -73,8 +74,32 @@ class RunController:
         self.phase_deadline = time.monotonic() + (timeout or self.cfg.phase_timeout_s)
         self.supervisor.heartbeat(phase=name, deadline=self.phase_deadline)
         self.status(phase=name, step=self.step)
-        with self.events.stage(name, token=token, step_num=self.step):
-            yield
+        try:
+            with self.events.stage(name, token=token, step_num=self.step):
+                yield
+        except BaseException as error:
+            # Persist the original fault before WorkerGroup teardown can terminate this process.
+            self.report_failure(error)
+            raise
+
+    def report_failure(self, error):
+        if self.failure_reason is not None:
+            return
+        self.failure_reason = f"{self.phase}: {type(error).__name__}: {error}"
+        rank = getattr(error, "rank", None)
+        try:
+            self.status(
+                state="finishing",
+                phase="cleanup",
+                error=self.failure_reason,
+                failure_stage=self.phase,
+                failure_rank=rank,
+            )
+        except Exception as diagnostic_error:
+            error.add_note(f"failure status could not be recorded: {diagnostic_error}")
+        self.events.emit(
+            "fail", stage=self.phase, step_num=self.step, error=self.failure_reason, rank=rank
+        )
 
     def fault_at(self, kind, step=None):
         return self.fault.get("kind") == kind and self.fault.get("step") == (
@@ -123,6 +148,7 @@ class RunController:
             capture_failure_records,
             merge_and_score,
         )
+        from nano_verl.workers import GroupCallError
 
         started = time.perf_counter()
         token = RequestToken(
@@ -185,9 +211,10 @@ class RunController:
                             step_num=token.step_num,
                             details={"ack": wire, "reason": decision.reason},
                         )
-                        raise RuntimeError(
+                        error = ValueError(
                             "update receipt did not confirm this Attempt: " + decision.reason
                         )
+                        raise GroupCallError("update acknowledgement", ack.rank, error, results)
             metric = {
                 "step": token.step_num,
                 "step_num": token.step_num,
@@ -355,12 +382,10 @@ class RunController:
                 self.swanlab = swanlab
             self._run_group(prepared)
         except BaseException as error:
-            reason = f"{self.phase}: {type(error).__name__}: {error}"
-            self.events.emit("fail", stage=self.phase, step_num=self.step, error=reason)
             try:
-                self.status(state="finishing", phase="cleanup", error=reason)
+                self.report_failure(error)
             finally:
-                self.supervisor.finish("failed", reason)
+                self.supervisor.finish("failed", self.failure_reason)
             raise
         finally:
             self.heartbeat_stop.set()

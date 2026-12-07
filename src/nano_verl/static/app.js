@@ -30,8 +30,10 @@ let lastSuccess = null,
 let samplePage = null,
   selectedSample = null,
   resumePlan = null,
+  recoveryRevision = 0,
   derived = null,
-  commandBusy = false;
+  commandBusy = false,
+  commandBlocker = null;
 const pretty = (value) =>
   typeof value === "number" && Number.isFinite(value)
     ? Number(value.toPrecision(6)).toString()
@@ -71,7 +73,11 @@ function connection(ok) {
     if (wasOffline) needsEventRecovery = true;
     wasOffline = false;
     lastSuccess = new Date();
-  } else wasOffline = true;
+  } else {
+    wasOffline = true;
+    commandBlocker = null;
+    updateCommandButtons();
+  }
   $("#connection").classList.toggle("offline", !ok);
   $("#connection").textContent =
     `${ok ? "已连接本机记录服务" : "连接中断，页面保留上次记录，训练独立运行"} · 最近成功读取：${lastSuccess ? lastSuccess.toLocaleString() : "尚未读取"} · 记录更新时间：${timeText(lastRecordUpdate)}`;
@@ -113,14 +119,40 @@ async function api(path, options = {}) {
   return data;
 }
 const base = () => `/api/runs/${encodeURIComponent(selected)}`;
+function updateCommandButtons() {
+  const blocked = commandBusy || commandBlocker !== "";
+  const status = runData?.status;
+  const recoverable =
+    status &&
+    !status.legacy &&
+    terminal.has(status.state) &&
+    status.cleanup_status === "succeeded" &&
+    $("#checkpoint-choice").options.length > 0;
+  $("#launch").disabled = blocked;
+  $("#start-derived").disabled = blocked;
+  $("#resume").disabled = blocked || !recoverable;
+  $("#confirm-resume").disabled = blocked || !recoverable || !resumePlan;
+}
+async function refreshCommandState() {
+  const { blocker } = await api("/api/command-state");
+  commandBlocker = blocker || "";
+  if (blocker && resumePlan) invalidateRecovery();
+  for (const id of ["#launch-blocker", "#recovery-blocker"]) {
+    $(id).textContent = blocker ? `启动和恢复暂不可用：${blocker}` : "";
+    $(id).hidden = !blocker;
+  }
+  updateCommandButtons();
+}
 async function command(path, body) {
   if (commandBusy) throw new Error("上一条命令正在处理");
   commandBusy = true;
+  updateCommandButtons();
   try {
     if (!token) await syncToken();
     return await api(path, { method: "POST", body: JSON.stringify(body) });
   } finally {
     commandBusy = false;
+    updateCommandButtons();
   }
 }
 function show(name) {
@@ -187,7 +219,7 @@ function selectRun(id, destination = "running") {
   $("#reward").textContent = "—";
   for (const label of document.querySelectorAll(".selected-run"))
     label.textContent = id;
-  resumePlan = null;
+  invalidateRecovery();
   derived = null;
   eventCursor = null;
   eventSnapshot = null;
@@ -266,8 +298,10 @@ async function detail() {
   const data = await api(url);
   if (run !== selected) return;
   const first = !runData;
-  runData = data;
   const status = data.status;
+  if (runData && runData.status.attempt_id !== status.attempt_id)
+    invalidateRecovery();
+  runData = data;
   lastRecordUpdate = status.updated_at;
   connection(true);
   if (status.design_fixture)
@@ -280,8 +314,10 @@ async function detail() {
   $("#phase").textContent = status.phase || "—";
   $("#progress").max = status.total_steps || 1;
   $("#progress").value = status.completed_step || 0;
-  $("#run-error").textContent = status.error || "";
-  $("#run-error").hidden = !status.error;
+  $("#run-error").textContent = status.failure_stage
+    ? `故障阶段：${status.failure_stage} · Rank：${showValue(status.failure_rank)} · ${status.error || ""}`
+    : status.error || "";
+  $("#run-error").hidden = !$("#run-error").textContent;
   $("#stop").disabled =
     terminal.has(status.state) ||
     status.legacy ||
@@ -383,14 +419,11 @@ async function detail() {
   );
   if (items.some((c) => c.checkpoint_id === chosen))
     $("#checkpoint-choice").value = chosen;
+  else if (chosen) invalidateRecovery();
   $("#empty-checkpoints").hidden = items.length > 0;
   $("#recovery-progress").textContent =
     `已完成 Step ${status.completed_step} · 最近已发布 Step ${items.at(-1)?.step_num ?? "无"} · 清理 ${status.cleanup_status}。清单的完整性将在预检时重新验证。`;
-  $("#resume").disabled =
-    !terminal.has(status.state) ||
-    status.cleanup_status !== "succeeded" ||
-    !items.length ||
-    commandBusy;
+  updateCommandButtons();
   if (first) {
     $("#trace-step").value = status.completed_step || "";
     $("#resume-form input").value = Math.max(
@@ -622,6 +655,7 @@ async function loadEvents(next = false) {
   eventGap(page);
 }
 function invalidateRecovery() {
+  recoveryRevision += 1;
   resumePlan = null;
   $("#preflight-panel").hidden = true;
   $("#confirm-resume").disabled = true;
@@ -710,7 +744,10 @@ async function refresh() {
   polling = true;
   try {
     if (view === "list") await listRuns();
-    else if (view === "running" || view === "results") await detail();
+    else if (view === "create") await refreshCommandState();
+    else if (view === "running") await detail();
+    else if (view === "results")
+      await Promise.all([detail(), refreshCommandState()]);
   } finally {
     polling = false;
     if (needsEventRecovery) {
@@ -745,25 +782,29 @@ $("#validate").addEventListener("click", async () => {
 });
 $("#config-form").addEventListener("submit", async (event) => {
   event.preventDefault();
-  $("#launch").disabled = true;
+  if ($("#launch").disabled) return;
   try {
     const result = await command("/api/runs", { config: configFromForm() });
+    commandBlocker = null;
     selectRun(result.run_id);
   } catch (e) {
     message(e.message, true);
-  } finally {
-    $("#launch").disabled = false;
   }
+  updateCommandButtons();
 });
 $("#stop").addEventListener("click", async () => {
-  if (!selected) return;
+  if (!runData || $("#stop").disabled) return;
+  const run = selected;
   $("#stop").disabled = true;
   try {
-    await command(`${base()}/stop`, { attempt_id: runData.status.attempt_id });
-    $("#state").textContent = "停止中";
-    message(
-      "停止请求已确认。当前 Step 完成后保存检查点，终态等待资源清理确认。",
-    );
+    const result = await command(`${base()}/stop`, {
+      attempt_id: runData.status.attempt_id,
+    });
+    if (run !== selected) return;
+    $("#state").textContent = states[result.state] || result.state;
+    if (result.state === "stopping")
+      message("停止请求已确认。当前 Step 完成后保存检查点，终态等待资源清理确认。");
+    await refresh();
   } catch (e) {
     message(e.message, true);
   }
@@ -771,15 +812,18 @@ $("#stop").addEventListener("click", async () => {
 $("#resume-form").addEventListener("input", invalidateRecovery);
 $("#resume-form").addEventListener("submit", async (event) => {
   event.preventDefault();
+  if ($("#resume").disabled) return;
   invalidateRecovery();
-  $("#resume").disabled = true;
+  const revision = recoveryRevision;
   try {
     const parameters = {
       steps: Number(new FormData(event.target).get("resume_steps")),
       checkpoint_id: $("#checkpoint-choice").value,
     };
     const plan = await command(`${base()}/preflight`, parameters);
-    resumePlan = { ...parameters, confirmation_token: plan.confirmation_token };
+    if (revision !== recoveryRevision) return;
+    if (plan.valid)
+      resumePlan = { ...parameters, confirmation_token: plan.confirmation_token };
     facts("#preflight-details", [
       ["检查点", plan.checkpoint_id],
       ["源 Attempt", plan.source_attempt_id],
@@ -789,32 +833,34 @@ $("#resume-form").addEventListener("submit", async (event) => {
       ],
       ["重做范围", `${showValue(plan.replay_from)} → ${parameters.steps}`],
       ["完整性与兼容性", plan.valid ? "通过" : "未通过"],
+      ["资源清理", plan.cleanup_status],
     ]);
     $("#preflight-panel").hidden = false;
     $("#preflight-errors").replaceChildren(
       ...plan.errors.map((e) => el("li", `${e.field}：${e.message}`)),
     );
     $("#preflight-errors").hidden = !plan.errors.length;
-    $("#confirm-resume").disabled = !plan.valid;
+    updateCommandButtons();
   } catch (e) {
-    message(e.message, true);
-  } finally {
-    await refresh();
+    if (revision === recoveryRevision) message(e.message, true);
   }
 });
 $("#confirm-resume").addEventListener("click", async () => {
-  if (!resumePlan) return;
-  $("#confirm-resume").disabled = true;
+  if ($("#confirm-resume").disabled) return;
+  const run = selected;
+  const plan = resumePlan;
+  invalidateRecovery();
   try {
-    await command(`${base()}/resume`, { ...resumePlan, confirmed: true });
-    invalidateRecovery();
+    await command(`${base()}/resume`, { ...plan, confirmed: true });
+    commandBlocker = null;
+    updateCommandButtons();
+    if (run !== selected) return;
     resetTrace();
     runData = null;
     show("running");
     message("已创建新的 Attempt；旧历史保留。");
   } catch (e) {
-    invalidateRecovery();
-    message(e.message, true);
+    if (run === selected) message(e.message, true);
   }
 });
 $("#attempt-choice").addEventListener("change", () => {
@@ -864,19 +910,18 @@ $("#derive-form").addEventListener("submit", async (event) => {
   }
 });
 $("#start-derived").addEventListener("click", async () => {
-  if (!derived) return;
-  $("#start-derived").disabled = true;
+  if (!derived || $("#start-derived").disabled) return;
   try {
     const result = await command("/api/runs", {
       config: derived.config,
       provenance: derived,
     });
+    commandBlocker = null;
     selectRun(result.run_id);
   } catch (e) {
     message(e.message, true);
-  } finally {
-    $("#start-derived").disabled = false;
   }
+  updateCommandButtons();
 });
 window.addEventListener("resize", () => {
   if (view === "running") drawCharts();

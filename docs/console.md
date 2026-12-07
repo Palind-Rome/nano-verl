@@ -89,3 +89,50 @@ python3 scripts/compare_trace_json.py \
 只读接口包括 `/api/runs`、`/api/runs/{id}` 以及 samples/metrics/events/attempts/checkpoints/export。修改接口包括 validate、创建 Run、stop、preflight、resume、derive。恢复的确认令牌绑定预检方案，服务在命令锁内重新检查。
 
 Run 路径必须是指定根目录的直接子目录，符号链接和路径穿越被拒绝。旧 schema 只读导出，不恢复旧权重。固定截点导出和派生的完整离线验收仍由 #21 完成。
+
+
+## 启停与恢复复验
+
+配置校验定位到 model.path、data_path 中的实际 JSONL 行号和 P/G/W 约束。启停响应显示 Run/Attempt，Stop 确认后等待保存和清理的真实终态。恢复页分开显示已完成步数、选中检查点的可恢复步数和重做范围。编辑目标或选择其他检查点会使当前确认失效。资源清理待确认时，创建页和对照实验页禁用启动，恢复页禁用预检与确认。
+
+常规检查与真实 Controller/Ray CPU 集成使用仓库锁定环境。
+
+```sh
+make setup
+make check
+make integration
+```
+
+使用空的隔离目录启动真实本机服务。先通过共享 Application 运行一次有意拒绝 Rank 0 回执的小训练，为浏览器准备可归属阶段和 Rank 的故障记录。
+
+```sh
+export NANO_RUNS_ROOT="$(mktemp -d)"
+export NANO_FAILURE_RUN=recovery-rank
+export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 CUDA_VISIBLE_DEVICES=''
+uv run --no-sync python - <<'PY'
+import os
+
+from nano_verl.application import Application
+
+app = Application(os.environ["NANO_RUNS_ROOT"])
+run = os.environ["NANO_FAILURE_RUN"]
+app.start(
+    {"world_size": 2, "steps": 7, "checkpoint_every": 5, "max_new_tokens": 3},
+    run_id=run,
+    fault_plan={"kind": "stale_ack", "step": 7, "rank": 0},
+)
+assert app.wait(run, 240)["cleanup_status"] == "succeeded"
+PY
+uv run --no-sync nano-verl serve --root "$NANO_RUNS_ROOT" --port 8765
+```
+
+在保留相同环境变量的第二终端运行 Chromium 检查。默认读取 `http://127.0.0.1:8765`，可用 `NANO_CONSOLE_URL` 指定其他回环端口。安装 Playwright/Chromium 只需要浏览器测试依赖。
+
+```sh
+npm install --prefix .local/browser --no-save playwright@1.62.1
+.local/browser/node_modules/.bin/playwright install chromium
+PLAYWRIGHT_MODULE="$PWD/.local/browser/node_modules/playwright" \
+  node scripts/check_console_recovery.cjs
+```
+
+脚本由 Chromium 提交真实表单，检查 Stop 应答、C5 恢复及历史保留、预检过期与重复确认。它还在本次创建的隔离 Run 内有意改变清理标记的身份，验证确认失败时保留占用并阻止创建及恢复。该目录应专供复现使用。JSON 结果和截图保存在 `.local/test-results/`，用于对应提交的验收记录。

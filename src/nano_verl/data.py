@@ -52,6 +52,7 @@ def load_dataset(path: str | None = None, *, numeric_answers: bool = True) -> li
     source = Path(path)
     if source.suffix.lower() not in {".json", ".jsonl"}:
         raise ValueError("dataset must be a .json array or .jsonl file")
+    line_numbers = []
     with source.open(encoding="utf-8") as handle:
         if source.suffix.lower() == ".json":
             rows = json.load(handle)
@@ -61,6 +62,7 @@ def load_dataset(path: str | None = None, *, numeric_answers: bool = True) -> li
                 if line.strip():
                     try:
                         rows.append(json.loads(line))
+                        line_numbers.append(line_number)
                     except json.JSONDecodeError as error:
                         raise ValueError(f"invalid JSON on line {line_number}") from error
     if not isinstance(rows, list) or not rows:
@@ -68,21 +70,23 @@ def load_dataset(path: str | None = None, *, numeric_answers: bool = True) -> li
     result: list[dict[str, str]] = []
     seen: set[str] = set()
     for index, row in enumerate(rows):
+        location = f"dataset record {index}"
+        line = f" (JSONL line {line_numbers[index]})" if line_numbers else ""
         if not isinstance(row, dict):
-            raise ValueError(f"dataset record {index} must be an object")
+            raise ValueError(f"{location} must be an object{line}")
         identifier = row.get("id", str(index))
         prompt, answer = row.get("prompt"), row.get("answer")
         if not isinstance(identifier, str) or not identifier.strip() or identifier in seen:
-            raise ValueError(f"dataset record {index} has an empty, invalid or duplicate id")
+            raise ValueError(f"{location} has an empty, invalid or duplicate id{line}")
         if not isinstance(prompt, str) or not prompt.strip():
-            raise ValueError(f"dataset record {index} needs a non-empty prompt string")
+            raise ValueError(f"{location} needs a non-empty prompt string{line}")
         if (
             not isinstance(answer, str)
             or not answer.strip()
             or (numeric_answers and _numeric_answer(answer) is None)
         ):
             raise ValueError(
-                f"dataset record {index} needs a {'numeric ' if numeric_answers else ''}answer string"
+                f"{location} needs a {'numeric ' if numeric_answers else ''}answer string{line}"
             )
         seen.add(identifier)
         result.append({"id": identifier, "prompt": prompt, "answer": answer})

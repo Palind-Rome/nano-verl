@@ -58,7 +58,7 @@ CheckpointManifest 包含 schema_version、checkpoint_id、source_run/attempt/st
 每个 Rank 的条目有路径、SHA256 和必需状态清单：模型、优化器、Python/NumPy/Torch/CUDA RNG。
 唯一目录内先写数据并同步，确认全部 Rank 后写临时清单并同步，最后同卷更名为 manifest.json，再同步目录及新建目录的父项。
 discover 扫描并重新验证，不信任 latest；损坏/不兼容/未发布状态逐项解释。
-resume preflight 返回选中检查点、completed_step、recoverable_step、replay_from、compatibility_errors、cleanup_status。
+resume preflight 返回选中检查点、completed_step、recoverable_step、replay_from、errors（每项含 field 和 message）、cleanup_status。返回 confirmation_token 绑定本次核对的 Attempt、检查点指纹和参数。
 用户确认后锁内重检，通过才创建新 Attempt；恢复加载失败只终止新 Attempt并保留诊断。
 
 ## 生命周期与资源
@@ -74,5 +74,5 @@ cleanup 非 succeeded 不释放逻辑占用标记；即使 OS 文件锁随主控
 共享应用层提供 validate、start、status、stop、preflight_resume、resume_confirm、trace、export、derive。
 Web 与 CLI 只做输入输出适配，不各自实现训练/恢复规则。异步写命令返回 Run/Attempt；状态通过查询获取。
 CLI 已有 `--run-dir` 形式可保留；新增 trace 支持 --attempt/--step/--group/--sample/--json；参数细节以实现任务的接口测试为准。
-HTTP 现有路径可复用，但恢复明确分预检与确认，不通过一次按钮请求跳过 UC10。
+HTTP 恢复分预检与确认。控制台读取 `GET /api/command-state` 的 `{blocker}`（可操作时为 null）控制启动和恢复按钮；写操作仍在锁内重新校验。状态含已知的 `failure_stage` 和 `failure_rank`；进程级故障没有可归属的 Rank 时，界面显示缺失。
 发布前明确旧 schema 策略：只读历史或显式迁移/拒绝；不静默删除、修改旧记录。
