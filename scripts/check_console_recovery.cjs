@@ -5,9 +5,14 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 
-const base = new URL(process.env.NANO_CONSOLE_URL || "http://127.0.0.1:8765");
-if (!["127.0.0.1", "localhost", "[::1]"].includes(base.hostname))
-  throw new Error("Use a loopback console URL");
+const consoleUrl = new URL(process.env.NANO_CONSOLE_URL || "http://127.0.0.1:8765");
+const blockedUrl = new URL(process.env.NANO_BLOCKED_CONSOLE_URL || "http://127.0.0.1:8766");
+for (const url of [consoleUrl, blockedUrl]) {
+  if (!["127.0.0.1", "localhost", "[::1]"].includes(url.hostname))
+    throw new Error("Use a loopback console URL");
+}
+assert.notEqual(consoleUrl.origin, blockedUrl.origin);
+let base = consoleUrl;
 if (!process.env.NANO_RUNS_ROOT || !process.env.NANO_FAILURE_RUN)
   throw new Error("Set NANO_RUNS_ROOT and NANO_FAILURE_RUN for an isolated test console");
 
@@ -41,18 +46,6 @@ async function waitStatus(context, run, predicate) {
     await delay(200);
   }
   throw new Error(`Run ${run} did not reach the expected state: ${JSON.stringify(value)}`);
-}
-
-async function readMarker(marker) {
-  for (let i = 0; i < 200; i++) {
-    try {
-      return JSON.parse(fs.readFileSync(marker, "utf8"));
-    } catch (error) {
-      if (error.code !== "ENOENT") throw error;
-      await delay(100);
-    }
-  }
-  throw new Error(`Isolated Supervisor did not register ${marker}`);
 }
 
 function replaceJson(file, body) {
@@ -117,7 +110,7 @@ async function start(page) {
     assert.equal(invalid.status, 422);
     await notice(page, "prompts_per_step * group_size");
     await page.locator('[name="prompts_per_step"]').fill("2");
-    await page.locator('[name="steps"]').fill("10000");
+    await page.locator('[name="steps"]').fill("1000");
     await page.locator('[name="checkpoint_every"]').fill("5");
     await page.locator('[name="max_new_tokens"]').fill("3");
     const valid = await formPost(page, "#validate", "/api/validate");
@@ -200,24 +193,23 @@ async function start(page) {
       assert.ok(rows.length > 0 && rows.every((row) => row.attempt_id === attempt));
     }
 
-    await page.locator("#tab-create").click();
-    const isolated = await start(page);
-    created.push(isolated.run_id);
-    const cleanupRun = isolated.run_id;
-    const marker = path.join(root, cleanupRun, "attempts", isolated.attempt_id, "occupied.json");
-    const owned = await readMarker(marker);
-    replaceJson(marker, { ...owned, nonce: "isolated-test-mismatch" });
-    const pendingStop = await formPost(page, "#stop", `${runPath(cleanupRun)}/stop`);
-    assert.equal(pendingStop.status, 200);
-    const rejected = await waitStatus(context, cleanupRun, (value) => value.cleanup_status === "failed");
+    base = blockedUrl;
+    const cleanupRun = "recovery-blocked";
+    const rejected = await status(context, cleanupRun);
     assert.equal(rejected.state, "failed");
-    assert.equal(rejected.cleanup_outcomes.occupancy, "identity_mismatch");
-    assert.ok(fs.existsSync(marker));
+    assert.equal(rejected.cleanup_status, "failed");
+    const { "injected-unverifiable": injected, ...cleanupOutcomes } = rejected.cleanup_outcomes;
+    assert.equal(injected, "identity_mismatch");
+    assert.ok(Object.keys(cleanupOutcomes).length > 0);
+    assert.ok(Object.values(cleanupOutcomes).every((value) => value === "exited"));
+    const blockedHeaders = { "x-nano-verl-token": (await request(context, "/api/csrf")).value.token };
+    await page.goto(base.href);
+    await selectRun(page, cleanupRun);
     await page.locator("#tab-results").click();
     await page.locator("#recovery-blocker").waitFor();
     assert.equal(await page.locator("#resume").isDisabled(), true);
-    const blockedResume = await request(context, `${runPath(run)}/preflight`, {
-      method: "POST", headers, data: { steps: 8, checkpoint_id: c5.checkpoint_id },
+    const blockedResume = await request(context, `${runPath(cleanupRun)}/preflight`, {
+      method: "POST", headers: blockedHeaders, data: { steps: rejected.completed_step + 1 },
     });
     assert.equal(blockedResume.status, 200);
     assert.equal(blockedResume.value.valid, false);
@@ -226,7 +218,7 @@ async function start(page) {
     await page.waitForFunction((id) => document.querySelector("#launch-blocker").textContent.includes(id), cleanupRun);
     assert.equal(await page.locator("#launch").isDisabled(), true);
     const blocked = await request(context, "/api/runs", {
-      method: "POST", headers, data: { config: { device: "cpu" } },
+      method: "POST", headers: blockedHeaders, data: { config: { device: "cpu" } },
     });
     assert.equal(blocked.status, 409);
     await page.screenshot({ path: path.join(output, "console-recovery-blocked.png") });
@@ -243,11 +235,16 @@ async function start(page) {
       replay_status: replay.status,
       resumed: { attempt: resumed.attempt_id, completed_step: resumed.completed_step, cleanup: resumed.cleanup_status },
       attempts: attempts.length,
-      retained_cleanup: { run: cleanupRun, status: rejected.cleanup_status, outcome: rejected.cleanup_outcomes.occupancy, new_start_status: blocked.status },
+      retained_cleanup: {
+        run: cleanupRun, attempt: rejected.attempt_id, status: rejected.cleanup_status,
+        outcome: injected, registered_resources_exited: Object.keys(cleanupOutcomes).length,
+        new_start_status: blocked.status,
+      },
     };
     fs.writeFileSync(path.join(output, "console-recovery-live.json"), JSON.stringify(evidence, null, 2) + "\n");
     console.log(JSON.stringify(evidence, null, 2));
   } finally {
+    base = consoleUrl;
     try {
       for (const id of created) {
         const current = await status(context, id);

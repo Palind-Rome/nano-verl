@@ -126,7 +126,28 @@ PY
 uv run --no-sync nano-verl serve --root "$NANO_RUNS_ROOT" --port 8765
 ```
 
-在保留相同环境变量的第二终端运行 Chromium 检查。默认读取 `http://127.0.0.1:8765`，可用 `NANO_CONSOLE_URL` 指定其他回环端口。安装 Playwright/Chromium 只需要浏览器测试依赖。
+在另一终端准备独立的清理失败用例。使用仓库已有故障注入点，登记一个故意无法核实的身份，观察真实资源退出与占用保留。
+
+```sh
+export NANO_BLOCKED_ROOT="$(mktemp -d)"
+uv run --no-sync python - <<'PY'
+import os
+
+from nano_verl.application import Application
+
+app = Application(os.environ["NANO_BLOCKED_ROOT"])
+app.start(
+    {"world_size": 2, "steps": 1, "max_new_tokens": 3},
+    run_id="recovery-blocked",
+    fault_plan={"kind": "cleanup_identity_mismatch", "step": 1},
+)
+status = app.wait("recovery-blocked", 240)
+assert status["cleanup_status"] == "failed"
+PY
+uv run --no-sync nano-verl serve --root "$NANO_BLOCKED_ROOT" --port 8766
+```
+
+在保留第一终端的 `NANO_RUNS_ROOT` 和 `NANO_FAILURE_RUN` 环境变量的终端运行 Chromium 检查。可用 `NANO_CONSOLE_URL` 和 `NANO_BLOCKED_CONSOLE_URL` 指定其他回环端口。
 
 ```sh
 npm install --prefix .local/browser --no-save playwright@1.62.1
@@ -135,4 +156,4 @@ PLAYWRIGHT_MODULE="$PWD/.local/browser/node_modules/playwright" \
   node scripts/check_console_recovery.cjs
 ```
 
-脚本由 Chromium 提交真实表单，检查 Stop 应答、C5 恢复及历史保留、预检过期与重复确认。它还在本次创建的隔离 Run 内有意改变清理标记的身份，验证确认失败时保留占用并阻止创建及恢复。该目录应专供复现使用。JSON 结果和截图保存在 `.local/test-results/`，用于对应提交的验收记录。
+脚本由 Chromium 提交真实表单，检查 Stop 应答、C5 恢复及历史保留、预检过期与重复确认。它还读取独立故障环境，验证已登记的实际进程退出、无法确认的身份保留占用，以及创建与恢复的门禁。两个运行目录均应专供复现使用。JSON 结果和截图保存在 `.local/test-results/`，用于对应提交的验收记录。
