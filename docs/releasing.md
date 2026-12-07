@@ -36,7 +36,7 @@ sha256sum --check SHA256SUMS
 ```
 
 构建目录若含其他版本会明确报错，先确认旧制品用途后另行归档。发布工作流使用全新 checkout。
-正式交付需从 wheel 建新环境验证安装/CLI/静态资源，并按演示脚本复现；当前包内容检查本身不代替安装验收。
+使用[安装与 CPU 演示](delivery-preparation.md) 分别从 wheel 和 sdist 建立新环境，验证 CLI、静态资源及真实 Tiny CPU 工作流。
 
 ## 权限与状态
 

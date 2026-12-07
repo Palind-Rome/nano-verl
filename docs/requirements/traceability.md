@@ -3,32 +3,34 @@
 依据：已提交作业二 §1–10 与 SRS v2 §4、§6。当前实现和旧测试不是新的验收证据；表内任务完成并提供实测记录后再更新状态。
 治理配置本身不表示产品需求完成。GPU、性能、用户研究分别保留独立证据。
 
+[#56 安装与 CPU 演示](../delivery-preparation.md) 汇总当前制品、演示和验收证据。
+
 ## AC 验收
 
 | AC | 判据摘要 | 实现与验证任务 | 状态 |
 | --- | --- | --- | --- |
-| AC01（Must） | 非法字段拒绝并指出原因 | [#15](https://github.com/Palind-Rome/nano-verl/issues/15)、[#20](https://github.com/Palind-Rome/nano-verl/issues/20)、[#22](https://github.com/Palind-Rome/nano-verl/issues/22) | 待作业二复验 |
-| AC02（Must） | 全量JSONL非法行/空Prompt校验 | [#15](https://github.com/Palind-Rome/nano-verl/issues/15)、[#20](https://github.com/Palind-Rome/nano-verl/issues/20)、[#22](https://github.com/Palind-Rome/nano-verl/issues/22) | 待作业二复验 |
-| AC03（Must） | 真实双GPU至少10步与DDP事件 | [#15](https://github.com/Palind-Rome/nano-verl/issues/15)、[#16](https://github.com/Palind-Rome/nano-verl/issues/16) | 待作业二复验 |
-| AC04（Must） | 固定批次loss/梯度/参数逐元素容差 | [#11](https://github.com/Palind-Rome/nano-verl/issues/11)、[#16](https://github.com/Palind-Rome/nano-verl/issues/16) | 待作业二复验 |
+| AC01（Must） | 非法字段拒绝并指出原因 | [#15](https://github.com/Palind-Rome/nano-verl/issues/15)、[#20](https://github.com/Palind-Rome/nano-verl/issues/20)、[#22](https://github.com/Palind-Rome/nano-verl/issues/22) | 已通过配置入口复验。 [#20](https://github.com/Palind-Rome/nano-verl/pull/48) |
+| AC02（Must） | 全量JSONL非法行/空Prompt校验 | [#15](https://github.com/Palind-Rome/nano-verl/issues/15)、[#20](https://github.com/Palind-Rome/nano-verl/issues/20)、[#22](https://github.com/Palind-Rome/nano-verl/issues/22) | 已通过全量 JSONL 和错误行定位复验。 [#20](https://github.com/Palind-Rome/nano-verl/pull/48) |
+| AC03（Must） | 真实双GPU至少10步与DDP事件 | [#15](https://github.com/Palind-Rome/nano-verl/issues/15)、[#16](https://github.com/Palind-Rome/nano-verl/issues/16) | 未验证，待双 GPU/NCCL 实测。 [#16](https://github.com/Palind-Rome/nano-verl/issues/16) |
+| AC04（Must） | 固定批次loss/梯度/参数逐元素容差 | [#11](https://github.com/Palind-Rome/nano-verl/issues/11)、[#16](https://github.com/Palind-Rome/nano-verl/issues/16) | 部分验证，已有 CPU 对照，GPU 逐元素容差待实测。 [测试说明](../testing.md#作业二验收) · [#16](https://github.com/Palind-Rome/nano-verl/issues/16) |
 | AC05（Must） | Worker退出与清理时限 | [#10](https://github.com/Palind-Rome/nano-verl/issues/10)、[#23](https://github.com/Palind-Rome/nano-verl/issues/23) | 已完成 [#23 CPU 复验](../testing.md#运行时故障与停止验收) |
 | AC06（Must） | 完整组与样本解释 | [#18](https://github.com/Palind-Rome/nano-verl/issues/18)、[#19](https://github.com/Palind-Rome/nano-verl/issues/19)、[#25](https://github.com/Palind-Rome/nano-verl/issues/25) | 技术字段已验证；真人解释任务本轮暂缓、未实测 |
 | AC07（Must） | Stop 2秒确认、安全保存清理 | [#15](https://github.com/Palind-Rome/nano-verl/issues/15)、[#20](https://github.com/Palind-Rome/nano-verl/issues/20)、[#23](https://github.com/Palind-Rome/nano-verl/issues/23) | 已完成 [#23 CPU 复验](../testing.md#运行时故障与停止验收) |
-| AC08（Must） | 缺优化器/损坏文件拒绝 | [#14](https://github.com/Palind-Rome/nano-verl/issues/14)、[#24](https://github.com/Palind-Rome/nano-verl/issues/24) | 待作业二复验 |
-| AC09（Must） | 新Attempt从k+1续训10步、历史保留 | [#9](https://github.com/Palind-Rome/nano-verl/issues/9)、[#15](https://github.com/Palind-Rome/nano-verl/issues/15) | 待作业二复验 |
-| AC10（Must） | 零方差优势为零 | [#11](https://github.com/Palind-Rome/nano-verl/issues/11) | 待作业二复验 |
-| AC11（Must） | 固定截点离线导出，无权重凭据 | [#21](https://github.com/Palind-Rome/nano-verl/issues/21) | 待作业二复验 |
-| AC12（Must） | 改奖励派生新Run，保留基线 | [#13](https://github.com/Palind-Rome/nano-verl/issues/13)、[#21](https://github.com/Palind-Rome/nano-verl/issues/21) | 待作业二复验 |
+| AC08（Must） | 缺优化器/损坏文件拒绝 | [#14](https://github.com/Palind-Rome/nano-verl/issues/14)、[#24](https://github.com/Palind-Rome/nano-verl/issues/24) | 已通过真实文件缺失和篡改复验。 [F05](../evidence/storage-faults/f05-preflight.json) |
+| AC09（Must） | 新Attempt从k+1续训10步、历史保留 | [#9](https://github.com/Palind-Rome/nano-verl/issues/9)、[#15](https://github.com/Palind-Rome/nano-verl/issues/15) | 已通过双 CPU Rank 续训十步复验。 [F08](../evidence/storage-faults/f08-recovery-export-cpu.json) |
+| AC10（Must） | 零方差优势为零 | [#11](https://github.com/Palind-Rome/nano-verl/issues/11) | 已通过确定性 CPU 算法测试。 [算法测试](../../tests/test_algorithms.py) |
+| AC11（Must） | 固定截点离线导出，无权重凭据 | [#21](https://github.com/Palind-Rome/nano-verl/issues/21) | 已通过固定快照导出及离线复验。 [#21](https://github.com/Palind-Rome/nano-verl/pull/43) · [F08](../evidence/storage-faults/f08-recovery-export-cpu.json) |
+| AC12（Must） | 改奖励派生新Run，保留基线 | [#13](https://github.com/Palind-Rome/nano-verl/issues/13)、[#21](https://github.com/Palind-Rome/nano-verl/issues/21) | 已通过独立 CPU Run 派生复验。 [#21](https://github.com/Palind-Rome/nano-verl/pull/43) · [安装与演示](../delivery-preparation.md) |
 | AC13（Must） | 第二Actor失败仍清理首个 | [#10](https://github.com/Palind-Rome/nano-verl/issues/10)、[#23](https://github.com/Palind-Rome/nano-verl/issues/23) | 已完成 [#23 CPU 复验](../testing.md#运行时故障与停止验收) |
-| AC14（Must） | 磁盘/权限失败不发布半成品 | [#14](https://github.com/Palind-Rome/nano-verl/issues/14)、[#24](https://github.com/Palind-Rome/nano-verl/issues/24) | 待作业二复验 |
+| AC14（Must） | 磁盘/权限失败不发布半成品 | [#14](https://github.com/Palind-Rome/nano-verl/issues/14)、[#24](https://github.com/Palind-Rome/nano-verl/issues/24) | 已通过受控存储故障复验。 [F04](../evidence/storage-faults/f04-publication.json) · [真实 CPU 部分保存](../evidence/storage-faults/f04-partial-save-cpu.json) |
 | AC15（Must） | 主控退出独立监督接管 | [#10](https://github.com/Palind-Rome/nano-verl/issues/10)、[#23](https://github.com/Palind-Rome/nano-verl/issues/23) | 已完成 [#23 CPU 复验](../testing.md#运行时故障与停止验收) |
 | AC16（Must） | 页面断连训练继续，重连真实状态 | [#19](https://github.com/Palind-Rome/nano-verl/issues/19)、[#25](https://github.com/Palind-Rome/nano-verl/issues/25) | [本机真实 CPU/Chromium 已通过](../evidence/interface-acceptance/reconnect.json) |
-| AC17（Must） | C5恢复重做6，新旧历史同时保留 | [#9](https://github.com/Palind-Rome/nano-verl/issues/9)、[#18](https://github.com/Palind-Rome/nano-verl/issues/18)、[#21](https://github.com/Palind-Rome/nano-verl/issues/21)、[#24](https://github.com/Palind-Rome/nano-verl/issues/24) | 待作业二复验 |
-| AC18（Must） | world_size/数据/代码/目标步不兼容拒绝 | [#14](https://github.com/Palind-Rome/nano-verl/issues/14)、[#13](https://github.com/Palind-Rome/nano-verl/issues/13)、[#20](https://github.com/Palind-Rome/nano-verl/issues/20) | 待作业二复验 |
+| AC17（Must） | C5恢复重做6，新旧历史同时保留 | [#9](https://github.com/Palind-Rome/nano-verl/issues/9)、[#18](https://github.com/Palind-Rome/nano-verl/issues/18)、[#21](https://github.com/Palind-Rome/nano-verl/issues/21)、[#24](https://github.com/Palind-Rome/nano-verl/issues/24) | 已通过双 CPU Rank 的 C5 恢复和历史保留复验。 [F08](../evidence/storage-faults/f08-recovery-export-cpu.json) |
+| AC18（Must） | world_size/数据/代码/目标步不兼容拒绝 | [#14](https://github.com/Palind-Rome/nano-verl/issues/14)、[#13](https://github.com/Palind-Rome/nano-verl/issues/13)、[#20](https://github.com/Palind-Rome/nano-verl/issues/20) | 已通过多个兼容性字段的复验。 [F05](../evidence/storage-faults/f05-preflight.json) |
 | AC19（Must） | 无法清理30秒明确失败并阻止启动 | [#10](https://github.com/Palind-Rome/nano-verl/issues/10)、[#23](https://github.com/Palind-Rome/nano-verl/issues/23) | 已完成 [#23 CPU 复验](../testing.md#运行时故障与停止验收) |
-| AC20（Must） | P2G3W2通过、P3G3W2拒绝 | [#11](https://github.com/Palind-Rome/nano-verl/issues/11)、[#15](https://github.com/Palind-Rome/nano-verl/issues/15)、[#20](https://github.com/Palind-Rome/nano-verl/issues/20) | 待作业二复验 |
-| AC21（Should） | 实际组统计/Token计数/公式展开 | [#11](https://github.com/Palind-Rome/nano-verl/issues/11)、[#12](https://github.com/Palind-Rome/nano-verl/issues/12)、[#19](https://github.com/Palind-Rome/nano-verl/issues/19) | 待作业二复验 |
-| AC22（Should） | 多因素配置差异提示 | [#13](https://github.com/Palind-Rome/nano-verl/issues/13)、[#21](https://github.com/Palind-Rome/nano-verl/issues/21) | 待作业二复验 |
+| AC20（Must） | P2G3W2通过、P3G3W2拒绝 | [#11](https://github.com/Palind-Rome/nano-verl/issues/11)、[#15](https://github.com/Palind-Rome/nano-verl/issues/15)、[#20](https://github.com/Palind-Rome/nano-verl/issues/20) | 已通过实际 Web 配置与 CPU 启动复验。 [#20](https://github.com/Palind-Rome/nano-verl/pull/48) |
+| AC21（Should） | 实际组统计/Token计数/公式展开 | [#11](https://github.com/Palind-Rome/nano-verl/issues/11)、[#12](https://github.com/Palind-Rome/nano-verl/issues/12)、[#19](https://github.com/Palind-Rome/nano-verl/issues/19) | 部分验证，实际组统计及 Token 字段已检查，公式展开完整交付复验待补。 [#19 实测](../evidence/trace-live-2026-12-06.json) · [CPU 演示](../delivery-preparation.md#tiny-cpu-演示) |
+| AC22（Should） | 多因素配置差异提示 | [#13](https://github.com/Palind-Rome/nano-verl/issues/13)、[#21](https://github.com/Palind-Rome/nano-verl/issues/21) | 部分验证，CLI 已识别多因素差异，浏览器提示交付复验待补。 [CPU 演示](../delivery-preparation.md#tiny-cpu-演示) |
 
 ## 功能要求
 
