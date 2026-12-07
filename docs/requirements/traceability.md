@@ -89,7 +89,15 @@
 | NFR-S01 本地服务边界 | [#20](https://github.com/Palind-Rome/nano-verl/issues/20)、[#25](https://github.com/Palind-Rome/nano-verl/issues/25) |
 | NFR-S02 导出范围 | [#21](https://github.com/Palind-Rome/nano-verl/issues/21) |
 
+## 交互复验入口
+
+[#20 启停与恢复复验](../console.md#启停与恢复复验)覆盖 AC01/02/07/08/18/20 的界面及共享服务路径。
+
 ## 证据更新规则
+
+[F01–F08 用例目录](../evidence/fault-cases.json)将作业二 §7 的注入与 SRS 来源、控制组和预期断言关联。§8 的 36 条回执序列、6 个文件边界及 Token 缩放对照可按[仓库复现命令](../../README.md#复现作业二的协议演算cpu)运行。逐项验收时，用[执行记录格式](../testing.md#证据格式)登记实际覆盖的层级及限制。
+
+[#24 的存储与恢复矩阵](../testing.md#部分提交存储与恢复故障矩阵)覆盖 F03/F04/F05/F08。AC08/14/18 的受控文件测试逐项检查拒绝原因；AC09/17 的双 Rank CPU 测试验证 C5 恢复后续训 10 步，AC11 的离线对照验证当前和历史样本以及故障事件。
 
 每项记录提交SHA、命令、环境、实际结果、失败/跳过原因及制品链接。不能用任务关闭数量代替验收。
 数值容差、故障时限、性能规模和目标用户样本数见 [测试说明](../testing.md)。

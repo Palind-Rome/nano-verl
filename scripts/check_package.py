@@ -17,6 +17,8 @@ def main() -> None:
         names = set(wheel.namelist())
         for path in (
             "nano_verl/cli.py",
+            "nano_verl/evidence/__main__.py",
+            "nano_verl/evidence/evidence.schema.json",
             "nano_verl/static/index.html",
             "nano_verl/static/app.js",
             "nano_verl/static/style.css",

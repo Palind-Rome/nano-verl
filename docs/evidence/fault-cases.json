@@ -1,0 +1,155 @@
+{
+  "schema_version": 1,
+  "scope": "作业二 §7 表6的待执行故障计划。每个 trigger 单独运行，并与该用例的 control 配对。执行记录另存；§8 的协议演算有独立入口。",
+  "source_documents": {
+    "design": "docs/requirements/assignment2-baseline.md",
+    "acceptance": "docs/requirements/traceability.md",
+    "origin": "作业二 §7–8、§10，修订 D-05；SRS v2 §4.7 异常路径与 §6 验收判据"
+  },
+  "setup": "故障与对照使用同一提交、锁文件、种子、模型/数据、初始检查点及超时配置，分别创建临时根目录，记录真实 Run/Attempt 和选中的 trigger。进程实验使用单机 Linux、两个 CPU Rank、离线 tiny 模型和专属 Ray 运行时。",
+  "timing": {
+    "clock": "monotonic_ns",
+    "observer": "每次运行由一个测试观察进程用 time.monotonic_ns() 记录全部观测，保留观察者身份。轮询时记录轮询周期；记录的是该观察者看到事件的时间。",
+    "fields": {
+      "t_fault": "发出受控故障或首次收到注入点已触发的通知",
+      "t_detect": "首次观察到系统识别故障、拒绝输入或报告连接中断",
+      "t_terminate": "首次观察到监督模块发出终止请求",
+      "t_clean": "首次观察到清理已确认或明确失败"
+    },
+    "missing": "执行记录的四个字段均保留；不适用或未能观测时填 null，在 unobserved_reason 说明原因。缺少实测端点的时限保留未验证。",
+    "limits_seconds": {
+      "heartbeat_interval": 2, "exit_or_heartbeat_detection": 10, "detect_to_terminate": 2,
+      "terminate_grace": 5, "cleanup_deadline": 30, "initialize": 120, "phase": 300, "save": 120
+    }
+  },
+  "cases": [
+    {
+      "id": "F01",
+      "status": "pending",
+      "source": {"design_section": "§7 表6 F01，第二个 Actor 创建失败", "requirements": ["AC13", "BR10"]},
+      "stage": "workers_initializing",
+      "seed": 42,
+      "preconditions": "启动两个 CPU Rank，使用独立运行根；Rank 0 创建后已登记身份。",
+      "triggers": [
+        {"fault_plan": {"kind": "actor_create_failure", "step": 1, "rank": 1}, "action": "在创建 Rank 1 前抛出构造错误。"}
+      ],
+      "control": "同配置不传 fault_plan；两个 Rank 均登记且首步提交，结束后检查登记资源退出。",
+      "assertions": ["A0 初始化失败，错误指出第二个 Actor；未提交第 1 步。", "Rank 0 和本 Attempt 已确认归属的资源退出；外部进程仍存活。"],
+      "timing_fields": ["t_fault", "t_detect", "t_terminate", "t_clean"],
+      "cleanup_scope": "只清理当前 Attempt 登记且身份一致的 Actor、进程和 placement group，再移除本次临时根。"
+    },
+    {
+      "id": "F02",
+      "status": "pending",
+      "source": {"design_section": "§7 表6 F02，退出与心跳正常的阶段超时", "requirements": ["AC05"]},
+      "stage": "update",
+      "seed": 42,
+      "preconditions": "两 Rank 已初始化且第 1 步尚未提交。固定更新期限，记录心跳间隔、阶段期限及监督进程身份。",
+      "triggers": [
+        {"fault_plan": {"kind": "worker_exit", "step": 1, "rank": 1}, "action": "进入第 1 步 update 前终止本组 Rank 1。"},
+        {"fault_plan": {"kind": "phase_stall", "step": 1, "rank": 1}, "action": "在 Rank 1 的 update 中停滞，使阶段期限先于集合通信超时；独立验证 Controller 心跳仍在更新。"}
+      ],
+      "control": "同阶段期限且不注入故障，两个 Rank 的不同 ACK 进入第 1 步提交。",
+      "assertions": ["退出在 10 秒内检出；停滞以阶段期限检出并保留阶段和原因。", "两种故障分别记录；该步未提交，检测后 2 秒内请求全组终止，等待 5 秒后才升级，30 秒内确认退出或明确清理失败。"],
+      "timing_fields": ["t_fault", "t_detect", "t_terminate", "t_clean"],
+      "cleanup_scope": "验证两个已登记 Rank 及本 Attempt 专属运行时；清理失败时保留占用和诊断。"
+    },
+    {
+      "id": "F03",
+      "status": "pending",
+      "source": {"design_section": "§7 表6 F03、§8.1，A1 从 v5 收集第 6 步回执", "requirements": ["BR02", "BR06", "AC17"]},
+      "stage": "update_ack",
+      "seed": 42,
+      "preconditions": "协议夹具设置 A1/s6/v5，期望 Rank 0、1。运行时旧回执变体使用两个 CPU Rank，至少 6 步。",
+      "triggers": [
+        {"action": "枚举 Rank 0 两个相同成功 ACK、A0 的 Rank 1 ACK 和本次 Rank 1 成功/失败/错步 ACK 的全部不同到达顺序。"},
+        {"action": "仅交付 Rank 0 成功 ACK，再交付同令牌 Rank 1 的失败 ACK；检查提交回调及记录。"},
+        {"fault_plan": {"kind": "stale_ack", "step": 6, "rank": 1}, "action": "在真实 Worker 更新返回后、Controller 提交前，改写 Rank 1 回执的 attempt_id。"}
+      ],
+      "control": "同一令牌的两个不同 Rank 分别成功；持久记录提交恰好一次后版本变为 6。",
+      "assertions": ["重复 Rank 不补足数量，旧 Attempt 与错步 ACK 不计入本步。", "仅一个 Rank 成功或另一 Rank 失败时，持久版本保持 5；禁止自动重试更新。"],
+      "timing_fields": ["t_fault", "t_detect", "t_terminate", "t_clean"],
+      "cleanup_scope": "协议变体仅丢弃内存夹具；运行时变体终止本 Attempt 的进程并保留失败记录。"
+    },
+    {
+      "id": "F04",
+      "status": "pending",
+      "source": {"design_section": "§7 表6 F04、§8.2，文件发布前/后边界", "requirements": ["AC14", "BR04"]},
+      "stage": "save",
+      "seed": 42,
+      "preconditions": "已发布完整 C5；在专属临时文件系统中另存 C6。运行时计划设置 checkpoint_every=1。",
+      "triggers": [
+        {"fault_plan": {"kind": "partial_save", "step": 6, "rank": 0}, "action": "写入 Rank 0 后，Rank 1 写入前中断。"},
+        {"fault_plan": {"kind": "disk_full", "step": 6, "rank": 0}, "action": "分片写完、发布清单前触发受控 ENOSPC。"},
+        {"action": "在 C6 的测试写入器中于清单发布前抛出 EACCES；单独记录错误注入方法与路径。"},
+        {"action": "在 C6 清单发布成功后丢弃调用方回执，移开 latest 缓存，再从新打开的存储扫描。"}
+      ],
+      "control": "同样写入两 Rank、游标和清单，正常发布 C6 后重新打开，按哈希校验并发现 C5 和 C6。",
+      "assertions": ["发布前中断、ENOSPC、权限错误均保留诊断；扫描和按 ID 加载均拒绝半成品 C6，C5 仍可打开。", "发布成功但回执丢失时，重新扫描能发现完整 C6。受控边界不覆盖真实断电持久性。"],
+      "timing_fields": ["t_fault", "t_detect", "t_terminate", "t_clean"],
+      "cleanup_scope": "仅操作本次 Run 的 C6 临时区及 latest 缓存，保留完整 C5 和诊断直到断言结束。"
+    },
+    {
+      "id": "F05",
+      "status": "pending",
+      "source": {"design_section": "§7 表6 F05、§8.2、UC10 恢复预检", "requirements": ["AC08", "AC18", "BR05"]},
+      "stage": "preflight_resume",
+      "seed": 42,
+      "preconditions": "真实文件已发布 C5、C6，两 Rank 状态齐全，清理成功；每个变体从同一完整基线重新复制。",
+      "triggers": [
+        {"action": "仅删除副本 C6 的 rank_0001/optimizer.pt；另开干净副本只修改 rank_0001/model.pt 的内容。"},
+        {"action": "分别只改变一个预检参数：world_size、data_hash、code_hash 或 target_steps（取 C6 已完成步数）。"}
+      ],
+      "control": "原样打开、校验 C6；使用原摘要、world_size=2、目标步大于 6，允许从 7 继续。",
+      "assertions": ["每个损坏或缺失变体拒绝 C6 并指出具体文件或哈希，C5 仍可用。", "每个不兼容变体拒绝恢复，错误列出对应字段；不新建 Attempt 或启动 Worker。"],
+      "timing_fields": ["t_fault", "t_detect"],
+      "cleanup_scope": "只删改临时副本中的分片和测试参数，验证预检无资源启动。"
+    },
+    {
+      "id": "F06",
+      "status": "pending",
+      "source": {"design_section": "§7 表6 F06，独立监督和资源归属", "requirements": ["AC15", "AC19", "BR10"]},
+      "stage": "controller_exit / cleanup",
+      "seed": 42,
+      "preconditions": "专属 Supervisor 已登记本 Attempt 的 Controller、进程和 Rank。身份不匹配变体只运行 1 步。",
+      "triggers": [
+        {"fault_plan": {"kind": "controller_exit", "step": 1, "rank": 0}, "action": "第 1 步采样完成、更新之前让 Controller 进程退出。"},
+        {"fault_plan": {"kind": "cleanup_identity_mismatch", "step": 1, "rank": 0}, "action": "第 1 步后进入清理时登记带错误 start_ticks 的测试身份，检查不会向不匹配 PID 发信号。"}
+      ],
+      "control": "同配置、相同 1 步预算且不注入故障；Supervisor 正常确认清理完成并释放占用。",
+      "assertions": ["Controller 退出后独立 Supervisor 记录原因，检测并清理已确认资源。", "无法确认归属时，30 秒内明确报告清理失败，保留占用，拒绝下一次启动/恢复。"],
+      "timing_fields": ["t_fault", "t_detect", "t_terminate", "t_clean"],
+      "cleanup_scope": "逐个核对本 Attempt 的进程身份，保留无法确认的登记与占用；仅在测试断言后处理专属临时根。"
+    },
+    {
+      "id": "F07",
+      "status": "pending",
+      "source": {"design_section": "§7 表6 F07，查询连接失效", "requirements": ["AC16"]},
+      "stage": "status_query",
+      "seed": 42,
+      "preconditions": "真实浏览器连接本机 Web，实验正在推进；保存断连前的 Run/Attempt、最后可见 step 和更新时间。",
+      "triggers": [
+        {"action": "仅阻断测试浏览器的状态请求；等待服务端至少提交一个新 Step，再恢复同一客户端连接。"}
+      ],
+      "control": "相同种子与预算，全程保持查询畅通；用记录 API 核对页面的 Step、事件与更新时间。",
+      "assertions": ["断连视图保留最后更新时间并显示断连，训练独立提交新 Step。", "重连后页面中的 Run/Attempt、步骤及事件与服务端当前记录一致。"],
+      "timing_fields": ["t_fault", "t_detect"],
+      "cleanup_scope": "解除专属浏览器网络拦截，关闭测试页面和本地 Web；通过本 Run 的正常生命周期清理训练资源。"
+    },
+    {
+      "id": "F08",
+      "status": "pending",
+      "source": {"design_section": "§7 表6 F08，C5→A1/6 及旧历史", "requirements": ["AC09", "AC11", "AC17", "BR09"]},
+      "stage": "update / resume / export",
+      "seed": 42,
+      "preconditions": "A0 每 5 步保存，第 5 步清单 C5 与第 6 步提交记录已落盘；目标至少 7 步。",
+      "triggers": [
+        {"fault_plan": {"kind": "stale_ack", "step": 7, "rank": 1}, "action": "让 A0/7 的 Rank 1 回执归属旧 Attempt。待清理确认后预检并确认恢复 C5，重做第 6 步，再导出同一固定快照。"}
+      ],
+      "control": "同配置和预算的独立 A0 正常越过第 7 步；查询与导出中每个有效步只有一个来源。",
+      "assertions": ["故障时 A0 最后提交 6，可恢复步为 5；A1 从 6 开始并继承 A0/1…5。", "默认轨迹选 A1/6；显式历史及离线归档保留 A0/6、A1/6 与 A0/7 的失败事件。"],
+      "timing_fields": ["t_fault", "t_detect", "t_terminate", "t_clean"],
+      "cleanup_scope": "A0 清理确认后才允许 A1；保留两个 Attempt 的日志和只读归档直至完成离线断言。"
+    }
+  ]
+}

@@ -4,60 +4,14 @@ import json
 from pathlib import Path
 
 import pytest
+from checkpoint_fixtures import create_store, metadata, publish, writer
 
 from nano_verl.checkpoint_store import CheckpointError, CheckpointStore
-from nano_verl.record_store import RecordStore
 
 
 @pytest.fixture
 def store(tmp_path):
-    RecordStore.create(tmp_path / "run", run_id="R1")
-    return CheckpointStore(tmp_path / "run")
-
-
-def metadata(cursor=4):
-    return {
-        **{
-            name: "a" * 64
-            for name in ["config_hash", "code_hash", "data_hash", "model_hash", "tokenizer_hash"]
-        },
-        "data_cursor": cursor,
-    }
-
-
-def writer(step=5, world=2):
-    def write(directory):
-        for rank in range(world):
-            folder = directory / f"rank_{rank:04d}"
-            folder.mkdir()
-            for component in ["model", "optimizer", "rng"]:
-                (folder / f"{component}.pt").write_bytes(
-                    f"protocol fixture {rank} {component} {step}".encode()
-                )
-            (folder / "state.json").write_text(
-                json.dumps(
-                    {
-                        "schema_version": 2,
-                        "rank": rank,
-                        "step_num": step,
-                        "policy_version": step,
-                        "components": ["model", "optimizer", "rng"],
-                    }
-                )
-            )
-
-    return write
-
-
-def publish(store, name="C5", attempt="A0", step=5):
-    return store.publish(
-        name,
-        source_attempt_id=attempt,
-        step_num=step,
-        world_size=2,
-        metadata=metadata(),
-        writer=writer(step),
-    )
+    return create_store(tmp_path)
 
 
 def test_publish_and_open_require_complete_rank_components(store):
@@ -217,3 +171,41 @@ def test_corrupt_latest_falls_back_to_previous_valid_checkpoint(store):
     publish(store, "C6", step=6)
     (store.root / "C6/rank_0001/rng.pt").write_bytes(b"corrupt")
     assert store.latest()["checkpoint_id"] == "C5"
+
+
+@pytest.mark.parametrize(
+    ("boundary", "expected_step"),
+    [
+        pytest.param(1, 5, id="rank-0-only"),
+        pytest.param(2, 5, id="both-ranks"),
+        pytest.param(3, 5, id="cursor-written"),
+        pytest.param(4, 5, id="manifest-pending"),
+        pytest.param(5, 6, id="manifest-published"),
+        pytest.param(6, 5, id="published-rank-corrupt"),
+    ],
+)
+def test_assignment_two_checkpoint_boundaries(store, tmp_path, boundary, expected_step):
+    publish(store)
+    publish(store, "C6", step=6)
+    # Replay each disk image using a genuine manifest and its matching payload.
+    # Leave the latest pointer at C6, including for partial and corrupt images.
+    candidate = store.root / "C6"
+    complete = tmp_path / "complete-C6"
+    candidate.rename(complete)
+    candidate.mkdir()
+    for name in ("rank_0000", "rank_0001", "cursor.json")[:boundary]:
+        (complete / name).rename(candidate / name)
+    if boundary >= 4:
+        (complete / "manifest.json").rename(candidate / "manifest.pending")
+    if boundary >= 5:
+        (candidate / "manifest.pending").rename(candidate / "manifest.json")
+    if boundary == 6:
+        # Retain the byte count so only integrity verification detects the change.
+        with (candidate / "rank_0001/rng.pt").open("r+b") as stream:
+            stream.write(b"!")
+
+    reopened = CheckpointStore(store.root.parent)
+    assert reopened.latest()["step_num"] == expected_step
+    assert [item["step_num"] for item in reopened.discover()] == (
+        [5, 6] if expected_step == 6 else [5]
+    )

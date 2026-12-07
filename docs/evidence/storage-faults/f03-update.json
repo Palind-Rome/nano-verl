@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "evidence_kind": "protocol",
+  "criteria": [
+    "F03",
+    "AC17"
+  ],
+  "result": "Both CPU SGD parameters changed, but failed Rank 1 fenced A1 at durable v5. Duplicate and late ACKs did not cause a second update; the two-success control durably committed v6 once.",
+  "status": "passed",
+  "execution": {
+    "commit": "d9c4f4c1d3c96141aacdfd76e6b73ca479aab832",
+    "started_at": "2026-12-07T08:02:17.639846+00:00",
+    "finished_at": "2026-12-07T08:02:21.694550+00:00",
+    "exit_code": 0,
+    "uv_lock_sha256": "eb05e65e7e17945f1b46142b5ec433ec0cad2b059153d56154a3d151db79de75",
+    "environment": {
+      "os": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "python": "3.12.3",
+      "dependencies": "torch==2.6.0+cpu, ray==2.59.0, pytest==9.1.1",
+      "hardware": "AMD Ryzen 7 8845H w/ Radeon 780M Graphics",
+      "model": "Two scalar SGD parameters.",
+      "data": "Fixed two-rank inputs in tests.test_fault_update at the recorded commit."
+    },
+    "command": "PYTHONHASHSEED=42 uv run --no-sync pytest -q tests/test_fault_update.py tests/test_fault_storage.py --junitxml=.local/test-results/storage-files.xml",
+    "seed": 42,
+    "run_id": "R",
+    "attempt_id": "A1",
+    "fault_timing": {
+      "observer": "pytest pid=1129 tests/test_fault_update.py::test_partial_update_fences_attempt_after_local_optimizer_side_effect",
+      "clock": "monotonic_ns",
+      "t_fault": 1338780543766,
+      "t_detect": 1338780578692,
+      "t_terminate": null,
+      "t_clean": null,
+      "unobserved_reason": "Only boundaries witnessed by this test process are timestamped. Other events were inapplicable or occurred inside a separate process."
+    },
+    "limitations": "Command timestamps span the suite; monotonic readings belong only to the named observer/test. Deterministic local protocol and real files. No Ray/DDP, physical disk exhaustion or power-loss durability measurement."
+  }
+}

@@ -38,6 +38,48 @@ tests/test_algorithms.py 和 test_data.py 旧有 integration 标记较宽，因�
 ## 证据格式
 
 每份证据记录提交 SHA、uv.lock 摘要、Python/依赖、硬件、模型/数据本地摘要、种子、完整命令、退出码、开始/结束时间、Run/Attempt、AC/F 编号、实际结果与限制。
-JUnit 放 `.local/test-results/`，大型日志和权重不进 Git；PR 提供可访问的制品链接与摘要。Q01 任务将统一机器可读证据校验。
+JUnit 放 `.local/test-results/`，大型日志和权重不进 Git；PR 提供可访问的制品链接与摘要。[执行记录 schema](../src/nano_verl/evidence/evidence.schema.json) 与 [F01–F08 用例目录](evidence/fault-cases.json)分别描述实际观察和试验设计。旧版探索性证据保留原格式。
 合成协议、微型 CPU、真实 GPU、查询性能、用户研究分别标记 evidence_kind，不能互相替代。
 没有执行的条目保留 pending/blocked；不得将跳过测试计为通过。
+
+每个 JSON 文件记录一种 `evidence_kind`，取值为 `protocol`、`cpu-integration`、`gpu`、`performance` 或 `usability`。同一个 AC 可以关联多份记录。协议演算使用受控消息、文件及张量；真实进程清理、断电后的文件持久性和双卡数值各需独立实测。
+
+下面在仓库根目录验证一份待执行的双卡验收计划。删去 `result` 再执行同一命令，应得到字段错误与非零退出码。
+
+```sh
+mkdir -p .local
+echo '{"schema_version":1,"evidence_kind":"gpu","status":"pending","criteria":["AC03"],"result":"待取得双卡资源并运行 10 步"}' > .local/pending.json
+uv run --no-sync python -m nano_verl.evidence .local/pending.json
+```
+
+已运行的用例填写 `execution` 和实际结果。故障时间使用同一观察进程的 `monotonic_ns`，依次记录注入、检出、请求终止、确认清理或报告清理失败。没有观察到的边界填 null 并注明原因，不能用其他进程的时钟补齐或把耗时记为零。保留命令失败的原始退出码；校验命令的成功只说明记录格式有效。
+
+## 部分提交、存储与恢复故障矩阵
+
+在已执行 `make setup` 的 Linux 仓库根目录运行：
+
+```sh
+mkdir -p .local/test-results
+PYTHONHASHSEED=42 uv run --no-sync pytest -q tests/test_fault_update.py tests/test_fault_storage.py \
+  --junitxml=.local/test-results/fault-storage.xml
+HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 CUDA_VISIBLE_DEVICES='' RAY_USAGE_STATS_ENABLED=0 \
+  RAY_ENABLE_UV_RUN_RUNTIME_ENV=0 OMP_NUM_THREADS=1 uv run --no-sync pytest -q \
+  tests/test_lifecycle.py::test_real_training_rolls_back_to_c5_without_deleting_a0_step6 \
+  tests/test_lifecycle.py::test_partial_save_preserves_c5_while_control_publishes_c6 \
+  --junitxml=.local/test-results/fault-recovery.xml
+```
+
+| 用例 | 故障和对照 | 核查结果 |
+| --- | --- | --- |
+| F03 | 两个本地 CPU SGD 更新，对照两份有效 ACK；故障组在 Rank 1 更新之后抛错，再送入迟到和重复 ACK | 重新打开日志，对照只提交一次第 6 步；故障组保留失败诊断且只提交到第 5 步 |
+| F04 | 完整 C6 对照；写完 Rank 0 中断，发布清单时注入 ENOSPC/EACCES，或已发布后 latest 写入报错 | 重开目录并按 ID 验证 C5/C6；发布前拒绝 C6，发布后能扫描发现 C6 且重试不会重写分片 |
+| F05 | 每例从完整 C5、C6 开始，单独删除优化器、等长篡改模型，或只改变 world_size、代码摘要、数据摘要、目标步 | 损坏检查给出具体文件；不兼容检查给出具体字段。完整 C6 通过预检，返回 `replay_from=7` |
+| F04 / F08 真实 CPU | 两个 Ray Actor / Gloo；第 6 步部分保存，或 A0/7 收到错误 Attempt 的回执；相同配置和种子的独立 Run 作无注入对照 | 区分已提交步与可恢复步；从 C5 重做 6 直至 15，在隔离原 Run 后读取 ZIP，核对当前轨迹、A0/6 和 A0/7 失败事件 |
+
+JUnit 的 `fault_timing` 属性随故障用例保存。进程内保存和预检可观察注入与拒绝；真实训练的测试进程每 50 ms 轮询运行状态，并在核实登记进程退出后记录清理观察时间。子进程内的注入和终止请求时间留空。该组验证覆盖受控系统调用错误、真实文件重开和进程恢复；掉电后的目录 fsync 持久性仍需单独实验。
+
+[实测记录目录](evidence/storage-faults/)保存 F03、F04、F05 的协议与文件结果，以及 F04、F08 的独立双 Rank CPU 结果。各记录含测试提交、具体命令和计时所属用例；CPU 记录另含本次故障及对照的 Attempt 身份。
+
+```sh
+uv run --no-sync python -m nano_verl.evidence docs/evidence/storage-faults/*.json
+```

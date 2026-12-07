@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "nano-verl acceptance evidence v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "evidence_kind", "status", "criteria", "result"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "evidence_kind": {"enum": ["protocol", "cpu-integration", "gpu", "performance", "usability"]},
+    "status": {"enum": ["pending", "blocked", "passed", "failed"]},
+    "criteria": {
+      "type": "array", "minItems": 1, "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^(AC(0[1-9]|1[0-9]|2[0-2])|F0[1-8])$"}
+    },
+    "result": {
+      "$ref": "#/$defs/text",
+      "description": "Observed result for an execution, or reason the case is pending/blocked."
+    },
+    "execution": {"$ref": "#/$defs/execution"}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"status": {"enum": ["passed", "failed"]}}},
+      "then": {"required": ["execution"]},
+      "else": {"not": {"required": ["execution"]}}
+    },
+    {
+      "if": {"properties": {"status": {"const": "passed"}}},
+      "then": {"properties": {"execution": {"properties": {"exit_code": {"const": 0}}}}}
+    },
+    {
+      "if": {"properties": {"criteria": {"contains": {"type": "string", "pattern": "^F"}}}},
+      "then": {"properties": {"execution": {"required": ["fault_timing"]}}}
+    }
+  ],
+  "$defs": {
+    "text": {"type": "string", "pattern": "\\S"},
+    "identity": {"anyOf": [{"$ref": "#/$defs/text"}, {"type": "null"}]},
+    "instant": {
+      "type": "string", "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$"
+    },
+    "reading": {"type": ["integer", "null"], "minimum": 0},
+    "timing": {
+      "type": "object", "additionalProperties": false,
+      "description": "Local observation times from this single process and clock. Use null for an unobserved event and explain why.",
+      "required": ["observer", "clock", "t_fault", "t_detect", "t_terminate", "t_clean"],
+      "properties": {
+        "observer": {"$ref": "#/$defs/text"},
+        "clock": {"const": "monotonic_ns"},
+        "t_fault": {"$ref": "#/$defs/reading"},
+        "t_detect": {"$ref": "#/$defs/reading"},
+        "t_terminate": {"$ref": "#/$defs/reading"},
+        "t_clean": {"$ref": "#/$defs/reading"},
+        "unobserved_reason": {"$ref": "#/$defs/text"}
+      },
+      "if": {"anyOf": [
+        {"properties": {"t_fault": {"type": "null"}}},
+        {"properties": {"t_detect": {"type": "null"}}},
+        {"properties": {"t_terminate": {"type": "null"}}},
+        {"properties": {"t_clean": {"type": "null"}}}
+      ]},
+      "then": {"required": ["unobserved_reason"]}
+    },
+    "execution": {
+      "type": "object", "additionalProperties": false,
+      "required": [
+        "commit", "uv_lock_sha256", "environment", "command", "exit_code", "started_at",
+        "finished_at", "seed", "run_id", "attempt_id", "limitations"
+      ],
+      "properties": {
+        "commit": {"type": "string", "pattern": "^[a-fA-F0-9]{40}$"},
+        "uv_lock_sha256": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"},
+        "command": {"$ref": "#/$defs/text"},
+        "exit_code": {"type": "integer"},
+        "started_at": {"$ref": "#/$defs/instant"},
+        "finished_at": {"$ref": "#/$defs/instant"},
+        "seed": {"type": "integer"},
+        "run_id": {"$ref": "#/$defs/identity"},
+        "attempt_id": {"$ref": "#/$defs/identity"},
+        "limitations": {"$ref": "#/$defs/text"},
+        "fault_timing": {"$ref": "#/$defs/timing"},
+        "environment": {
+          "type": "object", "additionalProperties": false,
+          "required": ["os", "python", "dependencies", "hardware", "model", "data"],
+          "properties": {
+            "os": {"$ref": "#/$defs/text"},
+            "python": {"$ref": "#/$defs/text"},
+            "dependencies": {"$ref": "#/$defs/text"},
+            "hardware": {"$ref": "#/$defs/text"},
+            "model": {"$ref": "#/$defs/text"},
+            "data": {"$ref": "#/$defs/text"}
+          }
+        }
+      }
+    }
+  }
+}

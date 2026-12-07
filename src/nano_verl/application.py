@@ -104,11 +104,14 @@ class Application:
                     error=state.get("reason") or value.get("error"),
                     phase="idle" if state["result"] != "failed" else "failed",
                 )
+                if state["result"] == "failed" and not result.get("failure_stage"):
+                    result["failure_stage"] = state["phase"] if state.get("reason") else "cleanup"
             elif state.get("watcher") and ProcessIdentity(**state["watcher"]).status() != "running":
                 result.update(
                     state="failed",
                     phase="failed",
                     cleanup_status="failed",
+                    failure_stage="cleanup",
                     error="Supervisor exited without cleanup confirmation",
                 )
             elif (
@@ -119,6 +122,7 @@ class Application:
                     state="failed",
                     phase="failed",
                     cleanup_status="failed",
+                    failure_stage="launching",
                     error="Controller exited before Supervisor became ready; occupancy retained",
                 )
         else:
@@ -157,20 +161,28 @@ class Application:
                 result.append({"run_id": path.name, "state": "invalid", "error": str(error)})
         return sorted(result, key=lambda v: str(v.get("created_at", "")), reverse=True)
 
-    def _require_idle(self):
+    def command_blocker(self):
         for run in self.list_runs():
             if run.get("legacy"):
                 continue
             if run.get("state") in {"queued", "running", "stopping", "finishing"}:
-                raise RuntimeError(f"Run {run['run_id']} is still active")
+                return f"Run {run['run_id']} is still active"
+            if run.get("cleanup_status") in {"pending", "failed"}:
+                return f"Run {run['run_id']} has unconfirmed cleanup"
             path = self.path(run["run_id"])
             attempts = path / "attempts"
             if attempts.is_symlink():
-                raise RuntimeError("unsafe attempts directory")
+                return f"Run {run['run_id']} has an unsafe attempts directory"
             if attempts.is_dir():
                 for attempt in attempts.iterdir():
                     if attempt.is_symlink() or (attempt / "occupied.json").exists():
-                        raise RuntimeError(f"Run {run['run_id']} has unconfirmed cleanup")
+                        return f"Run {run['run_id']} has unconfirmed cleanup"
+        return None
+
+    def _require_idle(self):
+        blocker = self.command_blocker()
+        if blocker:
+            raise RuntimeError(blocker)
 
     def _reconcile_records(self, run_id):
         status = self.status(run_id)
@@ -270,6 +282,7 @@ class Application:
                 phase="failed",
                 cleanup_status="pending" if occupied else "succeeded",
                 error=str(error),
+                failure_stage="launching",
             )
             write_json(path / "status.json", status)
             raise
@@ -323,7 +336,10 @@ class Application:
                 )
             return {**status, "state": "stopping", "stop_requested": True}
 
-    def _plan(self, run_id, checkpoint_id, steps, max_minutes=None):
+    def _plan(self, run_id, checkpoint_id, steps, max_minutes=None, *, blocker=None):
+        status = self.status(run_id)
+        if status.get("legacy"):
+            raise ValueError("legacy Run is read-only")
         path = self.path(run_id)
         saved = json.loads((path / "config.json").read_text())
         updates = {"steps": steps}
@@ -331,13 +347,14 @@ class Application:
             updates["max_minutes"] = max_minutes
         config = resume_configuration(saved, updates)
         prepared = validate_inputs(config)
-        status = self.status(run_id)
         store = CheckpointStore(path)
         if checkpoint_id is None:
             checkpoint_id = store.latest()["checkpoint_id"]
         cleanup = status.get("cleanup_status", "pending")
-        supervisor = self._supervisor(path, status["attempt_id"])
-        if supervisor and (supervisor.path.parent / "occupied.json").exists():
+        if (
+            cleanup == "succeeded"
+            and (path / "attempts" / status["attempt_id"] / "occupied.json").exists()
+        ):
             cleanup = "pending"
         result = store.preflight(
             checkpoint_id,
@@ -349,6 +366,7 @@ class Application:
         result.update(
             run_id=run_id,
             completed_step=status["completed_step"],
+            cleanup_status=cleanup,
             previous_attempt_id=status["attempt_id"],
             config=config.to_dict(),
         )
@@ -363,6 +381,8 @@ class Application:
                         "message": "checkpoint source not in Run history",
                     }
                 )
+        if blocker and cleanup == "succeeded":
+            result["errors"].append({"field": "cleanup_status", "message": blocker})
         result["valid"] = not result["errors"]
         result["confirmation_token"] = digest(
             {
@@ -383,8 +403,9 @@ class Application:
     def preflight_resume(self, run_id, *, steps, checkpoint_id=None, max_minutes=None):
         with file_lock(self.root / ".commands.lock"):
             self._reconcile_records(run_id)
-            self._require_idle()
-            return self._plan(run_id, checkpoint_id, steps, max_minutes)[0]
+            return self._plan(
+                run_id, checkpoint_id, steps, max_minutes, blocker=self.command_blocker()
+            )[0]
 
     def resume(
         self,

@@ -273,9 +273,10 @@
           <div class="actions">
             <button id="validate" class="secondary" type="button">
               检查配置</button
-            ><button id="launch" type="submit">创建并开始训练 →</button
+            ><button id="launch" type="submit" disabled>创建并开始训练 →</button
             ><span id="validation" class="muted" role="status"></span>
           </div>
+          <p id="launch-blocker" class="muted" role="status" hidden></p>
         </form>
       </section>
       <section
@@ -371,6 +372,7 @@
           <article class="panel">
             <h3>检查点与确认恢复</h3>
             <p id="recovery-progress" class="muted"></p>
+            <p id="recovery-blocker" class="muted" role="status" hidden></p>
             <form id="resume-form">
               <label
                 >① 选择检查点<select
@@ -426,7 +428,7 @@
             <div id="derive-result" hidden>
               <p id="derive-warning" class="help"></p>
               <pre id="derive-diff"></pre>
-              <button id="start-derived" type="button">
+              <button id="start-derived" type="button" disabled>
                 按此草稿创建新实验
               </button>
             </div>
