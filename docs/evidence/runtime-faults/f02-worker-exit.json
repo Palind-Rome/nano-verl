@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "evidence_kind": "cpu-integration",
+  "status": "passed",
+  "criteria": [
+    "F02",
+    "AC05"
+  ],
+  "result": "同配置无注入对照 f02-f06-control/a-7dc0941ed3ab4e7e9d21 完成。故障 worker_exit 于 update Step 1，注入 Rank 1。终态 failed，清理 succeeded。监督诊断为 ray-worker_exited:eb2e0abf9ec375b2f418aca702000000。注入至检出 0.025 秒，注入至清理结果 4.706 秒。检出至观察到终止请求 0.000 秒。清理后进程身份查询结果为 controller(1434)=exited, 888d66d134c36e3f96b68af702000000(1734)=exited, eb2e0abf9ec375b2f418aca702000000(1906)=exited, ray-dashboard-0(1530)=exited, ray-gcs_server-0(1439)=exited, ray-host(1438)=exited, ray-log_monitor-0(1587)=exited, ray-monitor-0(1529)=exited, ray-raylet-0(1588)=exited, ray-service-1663-18868(1663)=exited, ray-service-1665-18868(1665)=exited。",
+  "execution": {
+    "commit": "188126098f9c1cf472f7da6c53b24167a7610ddd",
+    "uv_lock_sha256": "eb05e65e7e17945f1b46142b5ec433ec0cad2b059153d56154a3d151db79de75",
+    "environment": {
+      "os": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "python": "3.12.3",
+      "dependencies": "torch==2.6.0+cpu, ray==2.59.0, pytest==9.1.1, uv==0.12.5",
+      "hardware": "AMD Ryzen 9 7845HX with Radeon Graphics",
+      "model": "Built-in Tiny GRU, sha256 70d2fc1a6d557b55ba7b3fdb183e30ebac50d9f57f1a7c543cccbe500aaa5e1f",
+      "data": "Built-in arithmetic data, sha256 ea41d8f56d35d5b9c663927608847c271dc884f118a7429784e8e5b0c8fab4ac"
+    },
+    "command": "HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 CUDA_VISIBLE_DEVICES='' RAY_USAGE_STATS_ENABLED=0 RAY_ENABLE_UV_RUN_RUNTIME_ENV=0 OMP_NUM_THREADS=1 NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost uv run --no-sync pytest -q tests/test_fault_runtime.py tests/test_supervisor.py::test_phase_timeout_is_independent_of_healthy_heartbeats --basetemp=.local/fault-runtime-runs-1881260 --junitxml=.local/test-results/fault-runtime-1881260.xml",
+    "exit_code": 0,
+    "started_at": "2026-12-07T21:03:09+08:00",
+    "finished_at": "2026-12-07T21:04:54+08:00",
+    "seed": 42,
+    "run_id": "worker-exit",
+    "attempt_id": "a-dba944bc103f48a695bc",
+    "limitations": "本机双 CPU Rank/Ray/Gloo。pytest 单一观察者每 25 ms 轮询，同轮观测可能同时间。",
+    "fault_timing": {
+      "clock": "monotonic_ns",
+      "observer": "pytest pid=36 poll=0.025s tests/test_fault_runtime.py::test_runtime_fault_against_completed_control[worker_exit]",
+      "t_fault": 193497481807,
+      "t_detect": 193522868030,
+      "t_terminate": 193522868030,
+      "t_clean": 198203722867
+    }
+  }
+}

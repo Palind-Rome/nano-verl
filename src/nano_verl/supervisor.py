@@ -305,11 +305,13 @@ class Supervisor:
             raise SupervisorError("record store does not contain this Run/Attempt")
         self._change(lambda value: value.update(run_store=str(store.path)))
 
-    def register_actor(self, name: str, actor_id: str):
+    def register_actor(self, name: str, actor_id: str, *, rank: int | None = None):
         def update(value):
             if not value["ray"] or value["state"] not in {"monitoring", "cleaning"}:
                 raise SupervisorError("Ray context not ready for registration")
             record = {"name": name, "id": actor_id}
+            if rank is not None:
+                record["rank"] = rank
             if record not in value["actors"]:
                 value["actors"].append(record)
 
@@ -324,7 +326,21 @@ class Supervisor:
 
         self._change(update)
 
-    def finish(self, state: str = "completed", reason: str | None = None):
+    def record_fault(self, kind: str, *, step: int, rank: int | None = None):
+        def update(value):
+            if value["state"] != "monitoring" or value.get("fault_injection"):
+                raise SupervisorError("Attempt cannot record another fault injection")
+            value["fault_injection"] = {
+                "kind": kind,
+                "phase": value["phase"],
+                "step": step,
+                "rank": rank,
+                "heartbeat_seq": value["heartbeat_seq"],
+            }
+
+        self._change(update)
+
+    def finish(self, state: str = "completed", reason: str | None = None, *, rank=None):
         if state not in {"completed", "stopped", "failed"}:
             raise SupervisorError("invalid finish state")
         if state == "failed" and (not isinstance(reason, str) or not reason.strip()):
@@ -332,6 +348,8 @@ class Supervisor:
 
         def update(value):
             request = {"state": state, "reason": reason}
+            if rank is not None:
+                request["rank"] = rank
             if value["state"] == "finished":
                 if state == value.get("result"):
                     return
@@ -412,7 +430,7 @@ def _ray_cleanup(supervisor: Supervisor):
         ray.shutdown()  # This helper only connected as a client; it never owns the cluster.
 
 
-def _cleanup(supervisor: Supervisor, reason: str | None, terminal: str):
+def _cleanup(supervisor: Supervisor, reason: str | None, terminal: str, *, rank=None):
     started = time.monotonic()
     value = supervisor.read()
     policy = SupervisorPolicy(**value["policy"])
@@ -422,29 +440,41 @@ def _cleanup(supervisor: Supervisor, reason: str | None, terminal: str):
 
     def begin(v):
         v.update(state="cleaning", cleanup_status="pending", reason=reason)
-        v["timing"].update(t_detect=started, t_terminate=time.monotonic())
+        v["timing"]["t_detect"] = started
+        if terminal == "failed":
+            fault = v.get("fault_injection")
+            affected = rank
+            if fault and fault["phase"] == v["phase"] and fault["rank"] is not None:
+                affected = fault["rank"]
+            v["failure"] = {"stage": v["phase"], "rank": affected}
+
+    def record_termination(at):
+        supervisor._change(lambda v: v["timing"].setdefault("t_terminate", at))
 
     supervisor._change(begin)
-    outcomes, term_sent, kill_sent = {}, {}, set()
+    outcomes, term_attempts, kill_attempts, signals = {}, {}, set(), {}
+    termination_sent = False
     ray_process = None
     ray_log = None
-    if value["ray"] and (value["actors"] or value["placements"]):
-        ray_log = (supervisor.path.parent / "ray-cleanup.log").open("ab")
-        ray_process = subprocess.Popen(
-            [
-                sys.executable,
-                "-m",
-                "nano_verl.supervisor",
-                "ray-cleanup",
-                str(supervisor.path),
-                supervisor.nonce,
-            ],
-            stdin=subprocess.DEVNULL,
-            stdout=ray_log,
-            stderr=ray_log,
-        )
     success = False
     try:
+        if value["ray"] and (value["actors"] or value["placements"]):
+            ray_log = (supervisor.path.parent / "ray-cleanup.log").open("ab")
+            ray_process = subprocess.Popen(
+                [
+                    sys.executable,
+                    "-m",
+                    "nano_verl.supervisor",
+                    "ray-cleanup",
+                    str(supervisor.path),
+                    supervisor.nonce,
+                ],
+                stdin=subprocess.DEVNULL,
+                stdout=ray_log,
+                stderr=ray_log,
+            )
+            record_termination(time.monotonic())
+            termination_sent = True
         while True:
             value = supervisor.read()
             # A private runtime may be halfway through startup when its owner
@@ -504,13 +534,24 @@ def _cleanup(supervisor: Supervisor, reason: str | None, terminal: str):
                 )
                 waiting_for_ray = entry["kind"] in {"ray-host", "ray-service"} and not ray_finished
                 if status == "running" and not normal_controller and not waiting_for_ray:
-                    if key not in term_sent:
+                    sent = None
+                    if key not in term_attempts:
                         status = identity.send_signal(signal.SIGTERM)
-                        term_sent[key] = now
-                    if now - term_sent[key] >= policy.terminate_grace_s and key not in kill_sent:
+                        at = term_attempts[key] = time.monotonic()
+                        sent = "sigterm"
+                    elif (
+                        now - term_attempts[key] >= policy.terminate_grace_s
+                        and key not in kill_attempts
+                    ):
                         status = identity.send_signal(signal.SIGKILL)
-                        kill_sent.add(key)
-                    if status == "sent":
+                        kill_attempts.add(key)
+                        at = time.monotonic()
+                        sent = "sigkill"
+                    if sent is not None and status == "sent":
+                        signals.setdefault(key, {})[sent] = at
+                        if not termination_sent:
+                            record_termination(at)
+                            termination_sent = True
                         status = identity.status()
                 outcomes[key] = status
             private_runtime = bool(hosts)
@@ -551,6 +592,16 @@ def _cleanup(supervisor: Supervisor, reason: str | None, terminal: str):
         for key, resource in v["processes"].items():
             outcomes[key] = ProcessIdentity(**resource["identity"]).status()
         success = success and all(state == "exited" for state in outcomes.values())
+        if success and (
+            marker.is_symlink() or json.loads(marker.read_text()).get("nonce") != supervisor.nonce
+        ):
+            success = False
+            outcomes["occupancy"] = "identity_mismatch"
+        if final_terminal == "failed" and not v.get("failure"):
+            v["failure"] = {"stage": v["phase"], "rank": v["request"].get("rank")}
+        if not success and not final_reason:
+            final_reason = "resource cleanup failed"
+            v["failure"] = {"stage": "cleanup", "rank": None}
         if v.get("run_store"):
             try:
                 from nano_verl.record_store import RecordStore
@@ -558,19 +609,19 @@ def _cleanup(supervisor: Supervisor, reason: str | None, terminal: str):
                 records = RecordStore(v["run_store"])
                 attempt = records.query("attempts", attempt=v["attempt_id"])["records"][0]
                 final_state = final_terminal if success else "failed"
-                failure = final_reason or ("resource cleanup failed" if not success else None)
                 records.append_event(
                     v["attempt_id"],
                     "cleanup_finished",
                     details={
                         "cleanup_status": "succeeded" if success else "failed",
                         "outcomes": outcomes,
-                        "reason": failure,
+                        "reason": final_reason,
+                        "failure": v.get("failure"),
                         "timing": v["timing"],
                     },
                 )
                 if attempt["state"] == "open":
-                    records.finish_attempt(v["attempt_id"], final_state, reason=failure)
+                    records.finish_attempt(v["attempt_id"], final_state, reason=final_reason)
                 status_path = Path(v["run_store"]) / "status.json"
                 status = json.loads(status_path.read_text()) if status_path.exists() else {}
                 if status.get("attempt_id") not in (None, v["attempt_id"]):
@@ -579,7 +630,7 @@ def _cleanup(supervisor: Supervisor, reason: str | None, terminal: str):
                     state=final_state,
                     phase="idle" if success and final_state != "failed" else "failed",
                     cleanup_status="succeeded" if success else "failed",
-                    error=failure,
+                    error=final_reason,
                     step=records.summary()["completed_step"],
                     updated_at=time.time(),
                 )
@@ -588,19 +639,18 @@ def _cleanup(supervisor: Supervisor, reason: str | None, terminal: str):
                 success = False
                 outcomes["finalization"] = f"{type(error).__name__}: {error}"
         if success:
-            owned = json.loads(marker.read_text())
-            if marker.is_symlink() or owned.get("nonce") != supervisor.nonce:
-                success = False
-                outcomes["occupancy"] = "identity_mismatch"
-            else:
-                marker.unlink()
-                fsync_directory(marker.parent)
+            marker.unlink()
+            fsync_directory(marker.parent)
+        elif final_reason is None:
+            final_reason = outcomes.get("finalization", "resource cleanup failed")
+            v["failure"] = {"stage": "cleanup", "rank": None}
         v.update(
             state="finished",
             result=final_terminal if success else "failed",
             reason=final_reason,
             cleanup_status="succeeded" if success else "failed",
             outcomes=outcomes,
+            signals=signals,
         )
         v["timing"]["t_clean"] = time.monotonic()
 
@@ -619,7 +669,7 @@ def watch(supervisor: Supervisor):
         now = time.monotonic()
         if value["request"] is not None:
             request = value["request"]
-            _cleanup(supervisor, request["reason"], request["state"])
+            _cleanup(supervisor, request["reason"], request["state"], rank=request.get("rank"))
             return
         status = ProcessIdentity(**value["controller"]).status()
         if status != "running":
@@ -630,7 +680,16 @@ def watch(supervisor: Supervisor):
                 continue
             resource_state = ProcessIdentity(**resource["identity"]).status()
             if resource_state != "running":
-                _cleanup(supervisor, f"{resource['kind']}_{resource_state}:{resource_id}", "failed")
+                rank = next(
+                    (actor.get("rank") for actor in value["actors"] if actor["id"] == resource_id),
+                    None,
+                )
+                _cleanup(
+                    supervisor,
+                    f"{resource['kind']}_{resource_state}:{resource_id}",
+                    "failed",
+                    rank=rank,
+                )
                 return
         if value["heartbeat_seq"] != last_seq:
             last_seq, last_heartbeat = value["heartbeat_seq"], now

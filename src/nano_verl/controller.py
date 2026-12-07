@@ -48,6 +48,7 @@ class RunController:
         self.last_saved_step = None
         self.fault = self.plan.get("fault_plan") or {}
         self.failure_reason = None
+        self.failure_rank = None
 
     def status(self, **changes):
         status = json.loads((self.path / "status.json").read_text())
@@ -86,19 +87,23 @@ class RunController:
         if self.failure_reason is not None:
             return
         self.failure_reason = f"{self.phase}: {type(error).__name__}: {error}"
-        rank = getattr(error, "rank", None)
+        self.failure_rank = getattr(error, "rank", None)
         try:
             self.status(
                 state="finishing",
                 phase="cleanup",
                 error=self.failure_reason,
                 failure_stage=self.phase,
-                failure_rank=rank,
+                failure_rank=self.failure_rank,
             )
         except Exception as diagnostic_error:
             error.add_note(f"failure status could not be recorded: {diagnostic_error}")
         self.events.emit(
-            "fail", stage=self.phase, step_num=self.step, error=self.failure_reason, rank=rank
+            "fail",
+            stage=self.phase,
+            step_num=self.step,
+            error=self.failure_reason,
+            rank=self.failure_rank,
         )
 
     def fault_at(self, kind, step=None):
@@ -172,6 +177,7 @@ class RunController:
                 )
             rollout_seconds = time.perf_counter() - started
             if self.fault_at("controller_exit"):
+                self.supervisor.record_fault("controller_exit", step=token.step_num)
                 os.kill(os.getpid(), signal.SIGKILL)
             with self.stage("reward_and_advantage", token=token):
                 batch, traces = merge_and_score(
@@ -196,7 +202,11 @@ class RunController:
             update_started = time.perf_counter()
             with self.stage("update", token=update_token):
                 if self.fault_at("worker_exit"):
-                    group.terminate_rank(self.fault["rank"])
+                    rank = self.fault["rank"]
+                    self.supervisor.record_fault(
+                        "worker_exit", step=update_token.step_num, rank=rank
+                    )
+                    group.terminate_rank(rank)
                 results = group.update(updates, total_tokens, update_token)
                 for result in results:
                     wire = result["ack"]
@@ -306,6 +316,8 @@ class RunController:
                     self.save(group)
             self.save(group)
             if self.fault_at("cleanup_identity_mismatch", self.step):
+                self.supervisor.record_fault("cleanup_identity_mismatch", step=self.step)
+
                 # Use only our own watcher identity; the deliberately wrong birth
                 # marker must block cleanup, never signal that PID.
                 def corrupt(value):
@@ -385,7 +397,7 @@ class RunController:
             try:
                 self.report_failure(error)
             finally:
-                self.supervisor.finish("failed", self.failure_reason)
+                self.supervisor.finish("failed", self.failure_reason, rank=self.failure_rank)
             raise
         finally:
             self.heartbeat_stop.set()

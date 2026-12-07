@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "evidence_kind": "cpu-integration",
+  "status": "passed",
+  "criteria": [
+    "F01",
+    "AC13"
+  ],
+  "result": "同配置无注入对照 f01-control/a-59587d0e89fc415ea901 完成。故障 actor_create_failure 于 workers_initializing Step 1，注入 Rank 1。终态 failed，清理 succeeded。监督诊断为 initialization: GroupCallError: create actor failed on rank 1: RuntimeError: injected F01: creating the second Actor failed。Rank 0 的 Actor 2c546e1724d3900fbff2090c04000000 在 GCS 中为 DEAD，placement group 为 REMOVED。独立命名空间中的共享 Ray 哨兵仍应答。注入至检出 0.050 秒，注入至清理结果 1.139 秒。检出至观察到终止请求 0.026 秒。清理后进程身份查询结果为 controller(679)=exited, 2c546e1724d3900fbff2090c04000000(733)=exited。",
+  "execution": {
+    "commit": "188126098f9c1cf472f7da6c53b24167a7610ddd",
+    "uv_lock_sha256": "eb05e65e7e17945f1b46142b5ec433ec0cad2b059153d56154a3d151db79de75",
+    "environment": {
+      "os": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "python": "3.12.3",
+      "dependencies": "torch==2.6.0+cpu, ray==2.59.0, pytest==9.1.1, uv==0.12.5",
+      "hardware": "AMD Ryzen 9 7845HX with Radeon Graphics",
+      "model": "Built-in Tiny GRU, sha256 70d2fc1a6d557b55ba7b3fdb183e30ebac50d9f57f1a7c543cccbe500aaa5e1f",
+      "data": "Built-in arithmetic data, sha256 ea41d8f56d35d5b9c663927608847c271dc884f118a7429784e8e5b0c8fab4ac"
+    },
+    "command": "HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 CUDA_VISIBLE_DEVICES='' RAY_USAGE_STATS_ENABLED=0 RAY_ENABLE_UV_RUN_RUNTIME_ENV=0 OMP_NUM_THREADS=1 NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost uv run --no-sync pytest -q tests/test_fault_runtime.py tests/test_supervisor.py::test_phase_timeout_is_independent_of_healthy_heartbeats --basetemp=.local/fault-runtime-runs-1881260 --junitxml=.local/test-results/fault-runtime-1881260.xml",
+    "exit_code": 0,
+    "started_at": "2026-12-07T21:03:09+08:00",
+    "finished_at": "2026-12-07T21:04:54+08:00",
+    "seed": 42,
+    "run_id": "f01-second-actor",
+    "attempt_id": "a-4515d1996ed14ec0b3c5",
+    "limitations": "本机双 CPU Rank/Ray/Gloo。pytest 单一观察者每 25 ms 轮询，同轮观测可能同时间。先真实创建 Rank 0，再于 Rank 1 创建边界注入受控错误。",
+    "fault_timing": {
+      "clock": "monotonic_ns",
+      "observer": "pytest pid=36 poll=0.025s tests/test_fault_runtime.py::test_second_actor_failure_cleans_first_and_preserves_shared_ray",
+      "t_fault": 170666652260,
+      "t_detect": 170717096112,
+      "t_terminate": 170743577067,
+      "t_clean": 171805557835
+    }
+  }
+}
