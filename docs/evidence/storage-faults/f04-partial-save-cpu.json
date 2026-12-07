@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "evidence_kind": "cpu-integration",
+  "criteria": [
+    "F04",
+    "AC14"
+  ],
+  "result": "After the first Rank saved, the injected interruption left completed_step=6 and recoverable_step=5. The fault-free two-rank control published C6. Both Attempts confirmed cleanup. Control save-control/a-cd2d7dc10db44820b82d.",
+  "status": "passed",
+  "execution": {
+    "commit": "d9c4f4c1d3c96141aacdfd76e6b73ca479aab832",
+    "started_at": "2026-12-07T08:01:40.362053+00:00",
+    "finished_at": "2026-12-07T08:09:39.953277+00:00",
+    "exit_code": 0,
+    "uv_lock_sha256": "eb05e65e7e17945f1b46142b5ec433ec0cad2b059153d56154a3d151db79de75",
+    "environment": {
+      "os": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "python": "3.12.3",
+      "dependencies": "torch==2.6.0+cpu, ray==2.59.0, pytest==9.1.1",
+      "hardware": "AMD Ryzen 7 8845H w/ Radeon 780M Graphics",
+      "model": "Built-in Tiny GRU, hidden size 8, CPU.",
+      "data": "Built-in deterministic arithmetic prompts."
+    },
+    "command": "PYTHONHASHSEED=42 make integration",
+    "seed": 42,
+    "run_id": "partial-save",
+    "attempt_id": "a-db275c8939b24bb8ba3e",
+    "fault_timing": {
+      "observer": "pytest pid=689 tests/test_lifecycle.py::test_partial_save_preserves_c5_while_control_publishes_c6",
+      "clock": "monotonic_ns",
+      "t_fault": null,
+      "t_detect": 1493565159757,
+      "t_terminate": null,
+      "t_clean": 1493568811837,
+      "unobserved_reason": "Only boundaries witnessed by this test process are timestamped. Other events were inapplicable or occurred inside a separate process."
+    },
+    "limitations": "Command timestamps span the suite; monotonic readings belong only to the named observer/test. Local two-rank CPU/Gloo, 50 ms observer polling. No GPU, physical power loss or end-to-end fault latency claim."
+  }
+}
