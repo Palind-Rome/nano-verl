@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "evidence_kind": "cpu-integration",
+  "criteria": [
+    "F08",
+    "AC09",
+    "AC11",
+    "AC17"
+  ],
+  "result": "The stale Rank 1 ACK at step 7 failed the first Attempt. Recovery from C5 committed steps 6 through 15. With the Run directory detached, the fixed ZIP reproduced current step 6, superseded step 6 and the original step 7 failure events. The no-fault control reached 15. Control lineage-control/a-8aca58a4d7244153b4ef. Recovered Attempt a-c62b5654baab47c79f26.",
+  "status": "passed",
+  "execution": {
+    "commit": "d9c4f4c1d3c96141aacdfd76e6b73ca479aab832",
+    "started_at": "2026-12-07T08:01:40.362053+00:00",
+    "finished_at": "2026-12-07T08:09:39.953277+00:00",
+    "exit_code": 0,
+    "uv_lock_sha256": "eb05e65e7e17945f1b46142b5ec433ec0cad2b059153d56154a3d151db79de75",
+    "environment": {
+      "os": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "python": "3.12.3",
+      "dependencies": "torch==2.6.0+cpu, ray==2.59.0, pytest==9.1.1",
+      "hardware": "AMD Ryzen 7 8845H w/ Radeon 780M Graphics",
+      "model": "Built-in Tiny GRU, hidden size 8, CPU.",
+      "data": "Built-in deterministic arithmetic prompts."
+    },
+    "command": "PYTHONHASHSEED=42 make integration",
+    "seed": 42,
+    "run_id": "lineage",
+    "attempt_id": "a-f420097ebae34030b42c",
+    "fault_timing": {
+      "observer": "pytest pid=689 tests/test_lifecycle.py::test_real_training_rolls_back_to_c5_without_deleting_a0_step6",
+      "clock": "monotonic_ns",
+      "t_fault": null,
+      "t_detect": 1393179544588,
+      "t_terminate": null,
+      "t_clean": 1399893280095,
+      "unobserved_reason": "Only boundaries witnessed by this test process are timestamped. Other events were inapplicable or occurred inside a separate process."
+    },
+    "limitations": "Command timestamps span the suite; monotonic readings belong only to the named observer/test. Local two-rank CPU/Gloo, 50 ms observer polling. No GPU, physical power loss or end-to-end fault latency claim."
+  }
+}
