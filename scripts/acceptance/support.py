@@ -81,7 +81,7 @@ def execution(commit, started, *, seed=42, run_id=None, attempt_id=None, limitat
         "commit": commit,
         "uv_lock_sha256": hashlib.sha256((ROOT / "uv.lock").read_bytes()).hexdigest(),
         "environment": env or environment(),
-        "command": shlex.join([sys.executable, *sys.argv]),
+        "command": shlex.join(sys.orig_argv),
         "exit_code": 0,
         "started_at": started,
         "finished_at": instant(),

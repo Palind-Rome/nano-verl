@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "evidence_kind": "performance",
+  "status": "passed",
+  "criteria": [
+    "NFR-P01"
+  ],
+  "result": "{\"recipe\": {\"generation_seconds\": 130.4650141230013, \"kind\": \"synthetic-performance-fixture\", \"runs\": 100, \"samples_per_step\": 4, \"seed\": 42, \"steps_per_run\": 1000, \"tokens_per_sample\": 64, \"version\": 1}, \"seed\": 42, \"server_pid\": 697421, \"timing\": \"whole HTTP operation including JSON decoding/identity validation; sample-pages comprises two requests\", \"cache\": \"per-run index checked before server startup; warmup; OS page cache not flushed\", \"passed\": true, \"measurements\": [{\"concurrency\": 1, \"warmup_operations\": 20, \"measured_operations\": 500, \"http_responses\": 625, \"elapsed_s\": 12.666624339999544, \"per_operation\": {\"events\": {\"count\": 125, \"p50_s\": 0.01307219500085921, \"p95_s\": 0.015558273000351619, \"max_s\": 0.01656462099708733, \"mean_s\": 0.008835228951997124}, \"metrics-page\": {\"count\": 125, \"p50_s\": 0.005989620000036666, \"p95_s\": 0.007515625002270099, \"max_s\": 0.010254240998619935, \"mean_s\": 0.0059115121119830295}, \"run-list\": {\"count\": 125, \"p50_s\": 0.07779759099867078, \"p95_s\": 0.08355802399819368, \"max_s\": 0.09298798800227814, \"mean_s\": 0.07846613267992507}, \"sample-pages\": {\"count\": 125, \"p50_s\": 0.007915813999716192, \"p95_s\": 0.009079276002012193, \"max_s\": 0.011643024001386948, \"mean_s\": 0.00802489494398469}}, \"all\": {\"count\": 500, \"p50_s\": 0.007978830002684845, \"p95_s\": 0.07987689500077977, \"max_s\": 0.09298798800227814, \"mean_s\": 0.02530944217197248}, \"failed_operations\": []}, {\"concurrency\": 4, \"warmup_operations\": 20, \"measured_operations\": 500, \"http_responses\": 625, \"elapsed_s\": 11.075467930997547, \"per_operation\": {\"events\": {\"count\": 125, \"p50_s\": 0.005974140996841015, \"p95_s\": 0.010041323999757878, \"max_s\": 0.01396206499703112, \"mean_s\": 0.006420150480087614}, \"metrics-page\": {\"count\": 125, \"p50_s\": 0.009544693999487208, \"p95_s\": 0.014369790002092486, \"max_s\": 0.02347733100032201, \"mean_s\": 0.010112910496041877}, \"run-list\": {\"count\": 125, \"p50_s\": 0.319470745002036, \"p95_s\": 0.38202332700166153, \"max_s\": 0.4277176470022823, \"mean_s\": 0.3216914389038866}, \"sample-pages\": {\"count\": 125, \"p50_s\": 0.013002267998672323, \"p95_s\": 0.020877521001239074, \"max_s\": 0.024868037999112858, \"mean_s\": 0.01401735834396095}}, \"all\": {\"count\": 500, \"p50_s\": 0.011569354999664938, \"p95_s\": 0.34415962400089484, \"max_s\": 0.4277176470022823, \"mean_s\": 0.08806046455599426}, \"failed_operations\": []}]}",
+  "execution": {
+    "commit": "b802957c5e2ee4068a71cb05c285645329e31f25",
+    "uv_lock_sha256": "eb05e65e7e17945f1b46142b5ec433ec0cad2b059153d56154a3d151db79de75",
+    "environment": {
+      "os": "Linux-7.0.0-48-generic-x86_64-with-glibc2.43",
+      "python": "3.12.3",
+      "dependencies": "ray==2.59.0, torch==2.6.0+cpu, fastapi==0.143.0, uvicorn==0.54.0, httpx==0.28.1",
+      "hardware": "Intel(R) Core(TM) i7-14700HX; 28 logical CPUs; local filesystem",
+      "model": "No model: synthetic query fixture",
+      "data": "{\"generation_seconds\": 130.4650141230013, \"kind\": \"synthetic-performance-fixture\", \"runs\": 100, \"samples_per_step\": 4, \"seed\": 42, \"steps_per_run\": 1000, \"tokens_per_sample\": 64, \"version\": 1}"
+    },
+    "command": "'/home/palind/projects/大三课程/SAD/nano-verl/.venv/bin/python' '/home/palind/projects/大三课程/SAD/nano-verl/scripts/acceptance/performance.py' http --root '/home/palind/projects/大三课程/SAD/nano-verl/.local/acceptance/scale-d4aff8a' --output '/home/palind/projects/大三课程/SAD/nano-verl/.local/acceptance/http-b802957'",
+    "exit_code": 0,
+    "started_at": "2026-12-07T14:25:26.112472+00:00",
+    "finished_at": "2026-12-07T14:25:51.981778+00:00",
+    "seed": 42,
+    "run_id": null,
+    "attempt_id": null,
+    "limitations": "Synthetic records, warm cache and local loopback; no training quality or real user study conclusion."
+  }
+}
