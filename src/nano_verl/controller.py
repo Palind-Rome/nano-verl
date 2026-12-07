@@ -36,7 +36,9 @@ class RunController:
             raise ValueError("launch identity differs from Run/Attempt")
         self.run_id = self.records.run_id
         self.supervisor = None
-        self.events = EventRecorder(self.path, attempt_id, limit=self.cfg.event_limit)
+        self.events = EventRecorder(
+            self.path, attempt_id, limit=self.cfg.event_limit, enabled=self.cfg.detailed_tracing
+        )
         checkpoint = self.plan["checkpoint"]
         self.step = checkpoint["step_num"] if checkpoint else 0
         self.cursor = checkpoint["metadata"]["data_cursor"] if checkpoint else 0
@@ -59,6 +61,7 @@ class RunController:
             updated_at=time.time(),
             dropped_events=self.events.dropped,
             event_error=self.events.last_error,
+            detailed_tracing=self.cfg.detailed_tracing,
         )
         write_json(self.path / "status.json", status)
 

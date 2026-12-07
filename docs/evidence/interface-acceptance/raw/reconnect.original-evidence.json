@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "evidence_kind": "cpu-integration",
+  "status": "passed",
+  "criteria": [
+    "F07",
+    "AC16",
+    "AC17"
+  ],
+  "result": "{\"observer\": \"node pid=698627\", \"clock\": \"monotonic_ns\", \"t_fault\": 23004122728927, \"t_detect\": 23006425612786, \"t_terminate\": null, \"t_clean\": null, \"unobserved_reason\": \"Browser transport outage only; training continues, so no fault-driven process termination or cleanup.\", \"run_id\": \"run-e676e3af30b7\", \"original_attempt\": \"a-6b3c50856f46496c9f8d\", \"attempt_id\": \"a-04f8214e2f4d492e8b55\", \"before\": 5, \"offline_baseline\": 12, \"during\": 13, \"same_sample_cli\": true, \"snapshot_id\": \"rs2:2ae31755280743d7bb67a39c199e86e4:456:5841bf0d631f62082c5153561142c833cd763e150a594b196b15325927aac825\", \"final_state\": \"stopped\", \"final_step\": 20, \"cleanup_status\": \"succeeded\", \"checks\": [\"strict Step advance while browser offline\", \"connection notice and last read time\", \"reconnected current progress\", \"resumed current lineage\", \"old Step retained as historical\", \"same historical sample CLI JSON\", \"confirmed cleanup\", \"stale connection notice cleared after reconnect\", \"operation error retained after successful background read\"], \"browser_version\": \"159.0.8154.6\", \"node_version\": \"v24.22.2\", \"playwright_version\": \"1.62.1\"}",
+  "execution": {
+    "commit": "b802957c5e2ee4068a71cb05c285645329e31f25",
+    "uv_lock_sha256": "eb05e65e7e17945f1b46142b5ec433ec0cad2b059153d56154a3d151db79de75",
+    "environment": {
+      "os": "Linux-7.0.0-48-generic-x86_64-with-glibc2.43",
+      "python": "3.12.3",
+      "dependencies": "ray==2.59.0, torch==2.6.0+cpu, fastapi==0.143.0, uvicorn==0.54.0, httpx==0.28.1; playwright=1.62.1; chromium=159.0.8154.6; node=v24.22.2",
+      "hardware": "Intel(R) Core(TM) i7-14700HX; 28 logical CPUs; local filesystem",
+      "model": "Tiny GRU hidden=8, two CPU Gloo ranks",
+      "data": "Built-in arithmetic"
+    },
+    "command": "'/home/palind/projects/大三课程/SAD/nano-verl/.venv/bin/python' '/home/palind/projects/大三课程/SAD/nano-verl/scripts/acceptance/browser.py' reconnect --root '/home/palind/projects/大三课程/SAD/nano-verl/.local/acceptance/reconnect-runs-b802957' --output '/home/palind/projects/大三课程/SAD/nano-verl/.local/acceptance/reconnect-b802957'",
+    "exit_code": 0,
+    "started_at": "2026-12-07T14:26:01.776102+00:00",
+    "finished_at": "2026-12-07T14:26:36.729962+00:00",
+    "seed": 42,
+    "run_id": "run-e676e3af30b7",
+    "attempt_id": "a-04f8214e2f4d492e8b55",
+    "limitations": "Real Chromium and local loopback; automated operation, not a target-user study.",
+    "fault_timing": {
+      "observer": "node pid=698627",
+      "clock": "monotonic_ns",
+      "t_fault": 23004122728927,
+      "t_detect": 23006425612786,
+      "t_terminate": null,
+      "t_clean": null,
+      "unobserved_reason": "Browser transport outage only; training continues, so no fault-driven process termination or cleanup."
+    }
+  }
+}

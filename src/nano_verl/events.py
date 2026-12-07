@@ -8,8 +8,11 @@ from nano_verl.record_store import RecordStore
 
 
 class EventRecorder:
-    def __init__(self, run_dir, attempt_id, *, rank=None, limit=10000):
-        self.store = RecordStore(run_dir)
+    def __init__(self, run_dir, attempt_id, *, rank=None, limit=10000, enabled=True):
+        if type(enabled) is not bool:
+            raise ValueError("enabled must be boolean")
+        self.enabled = enabled
+        self.store = RecordStore(run_dir) if enabled else None
         self.attempt_id = attempt_id
         self.rank = rank
         self.limit = limit
@@ -18,6 +21,8 @@ class EventRecorder:
         self.last_error = None
 
     def emit(self, event, *, stage, token=None, step_num=None, **details):
+        if not self.enabled:
+            return
         self.sequence += 1
         if self.sequence > self.limit:
             self.dropped += 1
@@ -44,6 +49,9 @@ class EventRecorder:
 
     @contextlib.contextmanager
     def stage(self, name, *, token=None, step_num=None):
+        if not self.enabled:
+            yield
+            return
         started = time.monotonic()
         self.emit("stage_enter", stage=name, token=token, step_num=step_num)
         try:

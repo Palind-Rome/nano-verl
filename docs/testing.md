@@ -109,3 +109,9 @@ JUnit 的 `fault_timing` 由一个 pytest 进程用 `monotonic_ns` 每 25 ms 观
 ```sh
 uv run --no-sync python -m nano_verl.evidence docs/evidence/runtime-faults/*.json
 ```
+
+## 界面性能与目标用户验收
+
+#54 提供[HTTP/Chromium/追踪开销工具](interface-acceptance.md)，从干净源码提交执行并输出同 schema 证据；合成性能记录不作为训练历史。`tests/test_acceptance_tools.py` 包含阈值、夹具和真实 HTTP 服务器检查。证据 schema 接受基线已有的 NFR 标识（U01–04、C01–02、R01–05、P01–02、S01–02），不扩展未知验收编号。
+
+#25 的至少 10 位非开发用户研究按负责人 2026-12-07 要求本轮暂缓；[规程](usability-study.md)保留供后续补测，不作为当前阻塞。空白、pilot 或不足人数的记录不得判为通过；代理和单元测试数据不能充当真实受试者。
