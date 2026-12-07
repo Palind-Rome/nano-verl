@@ -119,14 +119,24 @@ def validate_inputs(config: TrainConfig, *, check_hardware=True):
     from nano_verl.models import build_tokenizer
 
     local_ray_address(config.ray_address)
-    dataset = load_dataset(config.data_path, numeric_answers=config.reward_rule != "exact_match")
-    model_digest = _model_files(config)
-    tokenizer = build_tokenizer(config.to_dict())
+    try:
+        dataset = load_dataset(
+            config.data_path, numeric_answers=config.reward_rule != "exact_match"
+        )
+    except (OSError, ValueError) as error:
+        raise ValueError(f"data_path: {error}") from error
+    try:
+        model_digest = _model_files(config)
+        tokenizer = build_tokenizer(config.to_dict())
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise ValueError(f"model.path: {error}") from error
     lengths = []
     for row in dataset:
         count = len(tokenizer.encode(row["prompt"]))
         if count > config.max_prompt_tokens:
-            raise ValueError(f"prompt {row['id']} has {count} tokens, exceeding max_prompt_tokens")
+            raise ValueError(
+                f"data_path: prompt {row['id']} has {count} tokens, exceeding max_prompt_tokens"
+            )
         lengths.append(max(1, count + (tokenizer.bos_token_id is not None)))
     if (
         config.prompts_per_step * config.group_size * (max(lengths) + config.max_new_tokens)
