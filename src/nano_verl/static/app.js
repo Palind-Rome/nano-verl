@@ -11,6 +11,7 @@ const states = {
   legacy_read_only: "旧格式 · 只读",
 };
 const terminal = new Set(["completed", "stopped", "failed"]);
+const OFFLINE_NOTICE = "连接中断，页面保留上次记录，训练独立运行。";
 let token = "",
   selected = localStorage.getItem("nano-verl-run") || "",
   view = "list",
@@ -63,7 +64,10 @@ function row(values) {
   return tr;
 }
 function message(text, error = false) {
+  // A failed request may finish after a newer successful response.
+  if (text === OFFLINE_NOTICE && !wasOffline) return;
   const notice = $("#notice");
+  notice.dataset.kind = text === OFFLINE_NOTICE ? "connection" : "operation";
   notice.textContent = text;
   notice.classList.toggle("error", error);
   notice.hidden = !text;
@@ -72,6 +76,7 @@ function connection(ok) {
   if (ok) {
     if (wasOffline) needsEventRecovery = true;
     wasOffline = false;
+    if ($("#notice").dataset.kind === "connection") message("");
     lastSuccess = new Date();
   } else {
     wasOffline = true;
@@ -100,7 +105,7 @@ async function api(path, options = {}) {
     });
   } catch {
     connection(false);
-    throw new Error("连接中断，页面保留上次记录，训练独立运行。");
+    throw new Error(OFFLINE_NOTICE);
   }
   connection(true);
   const data = await response.json();

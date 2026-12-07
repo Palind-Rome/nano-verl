@@ -278,6 +278,13 @@ async function reconnectCheck(page, context) {
         raw.t_fault = now();
         await context.setOffline(true);
         await page.locator("#connection.offline").waitFor();
+        await page.waitForFunction(
+            () =>
+                !document.querySelector("#notice").hidden &&
+                document
+                    .querySelector("#notice")
+                    .textContent.includes("连接中断"),
+        );
         raw.t_detect = now();
         assert.match(
             await page.locator("#connection").innerText(),
@@ -304,6 +311,13 @@ async function reconnectCheck(page, context) {
                 !document
                     .querySelector("#connection")
                     .classList.contains("offline"),
+        );
+        await page.waitForFunction(
+            () =>
+                document.querySelector("#notice").hidden ||
+                !document
+                    .querySelector("#notice")
+                    .textContent.includes("连接中断"),
         );
         await page.locator("#tab-running").click();
         await page.waitForFunction(
@@ -366,6 +380,11 @@ async function reconnectCheck(page, context) {
         assert.deepEqual(cli.records, [sample]);
         raw.same_sample_cli = true;
         raw.snapshot_id = historical.snapshot_id;
+        await page.locator("#connection").scrollIntoViewIfNeeded();
+        await page.screenshot({
+            path: path.join(output, "browser-reconnected.png"),
+        });
+        await page.locator("#samples-body").scrollIntoViewIfNeeded();
         await page.screenshot({
             path: path.join(output, "browser-reconnected-history.png"),
         });
@@ -380,6 +399,22 @@ async function reconnectCheck(page, context) {
         raw.final_state = stopped.state;
         raw.final_step = stopped.completed_step;
         raw.cleanup_status = stopped.cleanup_status;
+        await page.locator("#tab-create").click();
+        await page.locator('[name="prompts_per_step"]').fill("3");
+        await page.locator('[name="group_size"]').fill("3");
+        await page.locator("#validate").click();
+        await page.waitForFunction(() =>
+            document.querySelector("#notice").textContent.includes("divisible"),
+        );
+        const operationError = await page.locator("#notice").innerText();
+        const refreshed = page.waitForResponse(
+            (r) =>
+                new URL(r.url()).pathname === "/api/command-state" &&
+                r.status() === 200,
+        );
+        await page.locator("#refresh").click();
+        await refreshed;
+        assert.equal(await page.locator("#notice").innerText(), operationError);
         raw.checks = [
             "strict Step advance while browser offline",
             "connection notice and last read time",
@@ -388,6 +423,8 @@ async function reconnectCheck(page, context) {
             "old Step retained as historical",
             "same historical sample CLI JSON",
             "confirmed cleanup",
+            "stale connection notice cleared after reconnect",
+            "operation error retained after successful background read",
         ];
         return raw;
     } finally {
