@@ -610,8 +610,8 @@
   {
     "key": "release",
     "title": "build: 汇总验收证据并制作期末演示与交付版本",
-    "owner": "onnisama",
-    "reviewer": "Palind-Rome",
+    "owner": "Palind-Rome",
+    "reviewer": "onnisama",
     "areas": [
       "delivery",
       "verification"
