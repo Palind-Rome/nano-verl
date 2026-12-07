@@ -67,7 +67,7 @@ Queued → Running → Stopping → Stopped；达到预算步数并保存清理�
 Stop 2 秒内确认，不在信号回调中直接执行保存。超时仍按失败处理。
 Supervisor 独立于 Controller，持有持久资源登记和心跳；登记每个已创建 Actor/进程/placement group，校验身份后终止。
 cleanup 非 succeeded 不释放逻辑占用标记；即使 OS 文件锁随主控死亡释放，也不得绕过残余资源检查。
-默认心跳2秒/失联10秒，故障后2秒请求终止、5秒升级、30秒确认；init/phase/save超时120/300/120秒。
+默认心跳 2 秒、失联 10 秒，故障检出后 2 秒内请求终止，SIGTERM 发出后至少 5 秒才升级，30 秒内确认清理结果。init/phase/save 默认超时分别为 120/300/120 秒。监督登记记录 watcher 的检出、终止请求、清理时点和逐进程信号。Actor 登记及故障诊断保留已知 Rank，运行状态读取监督结果。
 
 ## Web 与 CLI 共享服务
 
@@ -76,3 +76,7 @@ Web 与 CLI 只做输入输出适配，不各自实现训练/恢复规则。异�
 CLI 已有 `--run-dir` 形式可保留；新增 trace 支持 --attempt/--step/--group/--sample/--json；参数细节以实现任务的接口测试为准。
 HTTP 恢复分预检与确认。控制台读取 `GET /api/command-state` 的 `{blocker}`（可操作时为 null）控制启动和恢复按钮；写操作仍在锁内重新校验。状态含已知的 `failure_stage` 和 `failure_rank`；进程级故障没有可归属的 Rank 时，界面显示缺失。
 发布前明确旧 schema 策略：只读历史或显式迁移/拒绝；不静默删除、修改旧记录。
+
+## 可选详细阶段追踪
+
+`detailed_tracing` 为布尔运行控制，默认 true；关闭仅省略可选 stage_enter/stage_exit/fail 诊断事件，状态明确保留开关值。必需样本、指标、版本提交、Supervisor 故障和恢复谱系继续持久化。预算耗尽计入 dropped_events，主动关闭不伪装为记录丢失。运行成本测量与真实用户研究见[界面验收](../interface-acceptance.md)。

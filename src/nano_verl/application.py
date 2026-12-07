@@ -104,8 +104,15 @@ class Application:
                     error=state.get("reason") or value.get("error"),
                     phase="idle" if state["result"] != "failed" else "failed",
                 )
-                if state["result"] == "failed" and not result.get("failure_stage"):
-                    result["failure_stage"] = state["phase"] if state.get("reason") else "cleanup"
+                failure = state.get("failure") or {}
+                if state["result"] == "failed":
+                    result["failure_stage"] = (
+                        failure.get("stage")
+                        or result.get("failure_stage")
+                        or (state["phase"] if state.get("reason") else "cleanup")
+                    )
+                    if failure.get("rank") is not None:
+                        result["failure_rank"] = failure["rank"]
             elif state.get("watcher") and ProcessIdentity(**state["watcher"]).status() != "running":
                 result.update(
                     state="failed",
@@ -233,6 +240,7 @@ class Application:
             "run_id": records.run_id,
             "attempt_id": attempt_id,
             "state": "queued",
+            "detailed_tracing": cfg.detailed_tracing,
             "phase": "launching",
             "step": checkpoint["step_num"] if checkpoint else 0,
             "total_steps": cfg.steps,

@@ -1,0 +1,186 @@
+{
+  "schema_version": 1,
+  "status": "passed",
+  "scope": "local wheel and sdist installation plus Tiny CPU demonstration",
+  "source_commit": "0cc6f37610b8504a7bfca8dbc0eec95c9d961828",
+  "uv_lock_sha256": "eb05e65e7e17945f1b46142b5ec433ec0cad2b059153d56154a3d151db79de75",
+  "sha256sums": {
+    "nano_verl_course-0.1.0-py3-none-any.whl": "289581499d0cf91f93484c00e8013ce12608d292490ba0c0451a3cbd9a443652",
+    "nano_verl_course-0.1.0.tar.gz": "4fe5e0bc24c65716310e67a84916492f5f5a291251ef3715ca9edded0f810b50",
+    "build-manifest.json": "6ba391f15fa53c2fb5962c45cdd99fdaca07cd72d052be83ee8776e5f6f60b02"
+  },
+  "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+  "uv": "uv 0.12.5 (x86_64-unknown-linux-gnu)",
+  "command": "scripts/check_delivery.py --dist dist --output .local/delivery-check-0cc6f37",
+  "exit_code": 0,
+  "started_at": "2026-12-07T14:48:28.218988+00:00",
+  "finished_at": "2026-12-07T14:50:21.632588+00:00",
+  "installations": {
+    "wheel": {
+      "artifact": "nano_verl_course-0.1.0-py3-none-any.whl",
+      "installed_module": "lib/python3.12/site-packages/nano_verl/__init__.py",
+      "dependencies": {
+        "python": "3.12.3",
+        "version": "0.1.0",
+        "torch": "2.6.0+cpu",
+        "ray": "2.59.0"
+      },
+      "dependency_check": "passed",
+      "cli_help": "passed",
+      "http_assets_sha256": {
+        "/": "34bba57c773c52edc7b521f402eea685d378485972b3f8e30e96a8dd6f72cbfe",
+        "/assets/app.js": "023b79ee72238e621938d75b4d9fd0be87601f6360cd1fd9aa74c111f6d808fb",
+        "/assets/style.css": "9370cc56223ce517df21641a364148311bc25fbf260dde447d3ba07a2304fe25"
+      },
+      "demo": {
+        "scope": "Tiny CPU / Ray / Gloo",
+        "seed": 42,
+        "world_size": 2,
+        "model_sha256": "70d2fc1a6d557b55ba7b3fdb183e30ebac50d9f57f1a7c543cccbe500aaa5e1f",
+        "data_sha256": "ea41d8f56d35d5b9c663927608847c271dc884f118a7429784e8e5b0c8fab4ac",
+        "dataset_rows": 25,
+        "baseline": {
+          "run_id": "cpu-baseline",
+          "failed_attempt": "a-e70111e788784035961d",
+          "fault": "stale_ack",
+          "fault_step": 7,
+          "completed_before_failure": 6,
+          "checkpoint_id": "c-40508ea6fb834a1ea73471c750376c39",
+          "checkpoint_step": 5,
+          "replay_from": 6,
+          "completed_after_recovery": 15,
+          "replayed_steps": [
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "resumed_attempt": "a-aa42f813683b4eeb988f",
+          "cleanup_status": "succeeded"
+        },
+        "sample": {
+          "group_id": "G0000",
+          "sample_id": "S000000",
+          "prompt_id": "add-2-0",
+          "step_num": 6,
+          "reward": 0.0,
+          "group_mean": 0.0,
+          "group_std": 0.0,
+          "advantage": 0.0,
+          "sample_valid_tokens": 3,
+          "rollout_rank": 0,
+          "update_rank": 0
+        },
+        "export": {
+          "snapshot_id": "rs2:c5c4c83a2254452bbb9d66eaaf69d041:353:783a984276b4018e1e33f4c62a7a60acec0ea601acc222d9a89dda4eeb8a67ad",
+          "archive": "baseline.zip",
+          "current_and_historical_queries_match": true
+        },
+        "derived": {
+          "run_id": "cpu-reward-format",
+          "attempt_id": "a-4c57848e53c346bc9f35",
+          "baseline_run_id": "cpu-baseline",
+          "completed_step": 7,
+          "changes": [
+            {
+              "field": "reward_rule",
+              "before": "numeric_answer",
+              "after": "numeric_format"
+            }
+          ],
+          "multi_factor_draft_flagged": true,
+          "cleanup_status": "succeeded"
+        }
+      }
+    },
+    "sdist": {
+      "artifact": "nano_verl_course-0.1.0.tar.gz",
+      "installed_module": "lib/python3.12/site-packages/nano_verl/__init__.py",
+      "dependencies": {
+        "python": "3.12.3",
+        "version": "0.1.0",
+        "torch": "2.6.0+cpu",
+        "ray": "2.59.0"
+      },
+      "dependency_check": "passed",
+      "cli_help": "passed",
+      "http_assets_sha256": {
+        "/": "34bba57c773c52edc7b521f402eea685d378485972b3f8e30e96a8dd6f72cbfe",
+        "/assets/app.js": "023b79ee72238e621938d75b4d9fd0be87601f6360cd1fd9aa74c111f6d808fb",
+        "/assets/style.css": "9370cc56223ce517df21641a364148311bc25fbf260dde447d3ba07a2304fe25"
+      },
+      "demo": {
+        "scope": "Tiny CPU / Ray / Gloo",
+        "seed": 42,
+        "world_size": 2,
+        "model_sha256": "70d2fc1a6d557b55ba7b3fdb183e30ebac50d9f57f1a7c543cccbe500aaa5e1f",
+        "data_sha256": "ea41d8f56d35d5b9c663927608847c271dc884f118a7429784e8e5b0c8fab4ac",
+        "dataset_rows": 25,
+        "baseline": {
+          "run_id": "cpu-baseline",
+          "failed_attempt": "a-d5196ed4ec4a41c9b35b",
+          "fault": "stale_ack",
+          "fault_step": 7,
+          "completed_before_failure": 6,
+          "checkpoint_id": "c-bb2de3db48c040fda5a43e9105614e1d",
+          "checkpoint_step": 5,
+          "replay_from": 6,
+          "completed_after_recovery": 15,
+          "replayed_steps": [
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "resumed_attempt": "a-d8ac91c3404c40cb82a9",
+          "cleanup_status": "succeeded"
+        },
+        "sample": {
+          "group_id": "G0000",
+          "sample_id": "S000000",
+          "prompt_id": "add-2-0",
+          "step_num": 6,
+          "reward": 0.0,
+          "group_mean": 0.0,
+          "group_std": 0.0,
+          "advantage": 0.0,
+          "sample_valid_tokens": 3,
+          "rollout_rank": 0,
+          "update_rank": 0
+        },
+        "export": {
+          "snapshot_id": "rs2:35fee694c64c48458778647d45084b2a:353:ace9ce4e66ddddde4fe38fcf71d9197a46f66e8d08397867c135729516e9558a",
+          "archive": "baseline.zip",
+          "current_and_historical_queries_match": true
+        },
+        "derived": {
+          "run_id": "cpu-reward-format",
+          "attempt_id": "a-3fb751c5fd6644909599",
+          "baseline_run_id": "cpu-baseline",
+          "completed_step": 7,
+          "changes": [
+            {
+              "field": "reward_rule",
+              "before": "numeric_answer",
+              "after": "numeric_format"
+            }
+          ],
+          "multi_factor_draft_flagged": true,
+          "cleanup_status": "succeeded"
+        }
+      }
+    }
+  }
+}

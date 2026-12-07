@@ -11,6 +11,7 @@ const states = {
   legacy_read_only: "旧格式 · 只读",
 };
 const terminal = new Set(["completed", "stopped", "failed"]);
+const OFFLINE_NOTICE = "连接中断，页面保留上次记录，训练独立运行。";
 let token = "",
   selected = localStorage.getItem("nano-verl-run") || "",
   view = "list",
@@ -63,7 +64,10 @@ function row(values) {
   return tr;
 }
 function message(text, error = false) {
+  // A failed request may finish after a newer successful response.
+  if (text === OFFLINE_NOTICE && !wasOffline) return;
   const notice = $("#notice");
+  notice.dataset.kind = text === OFFLINE_NOTICE ? "connection" : "operation";
   notice.textContent = text;
   notice.classList.toggle("error", error);
   notice.hidden = !text;
@@ -72,6 +76,7 @@ function connection(ok) {
   if (ok) {
     if (wasOffline) needsEventRecovery = true;
     wasOffline = false;
+    if ($("#notice").dataset.kind === "connection") message("");
     lastSuccess = new Date();
   } else {
     wasOffline = true;
@@ -100,7 +105,7 @@ async function api(path, options = {}) {
     });
   } catch {
     connection(false);
-    throw new Error("连接中断，页面保留上次记录，训练独立运行。");
+    throw new Error(OFFLINE_NOTICE);
   }
   connection(true);
   const data = await response.json();
@@ -266,6 +271,7 @@ function configFromForm() {
     device: fields.get("device"),
     data_path: fields.get("data_path") || null,
     logging: fields.get("logging"),
+    detailed_tracing: fields.has("detailed_tracing"),
     reward_rule: fields.get("reward_rule"),
   };
   if (config.model.kind === "hf") config.model.path = fields.get("model_path");
@@ -434,7 +440,9 @@ async function detail() {
   eventGap();
   if (view === "results") {
     if (!traceSnapshot) await loadTrace();
-    else if (["queued", "running", "stopping", "finishing"].includes(status.state))
+    else if (
+      ["queued", "running", "stopping", "finishing"].includes(status.state)
+    )
       await loadEvents(false);
   }
 }
@@ -462,8 +470,13 @@ const missingLabels = {
 function eventGap(page = null) {
   const status = runData?.status || {};
   const limit = runData?.config?.event_limit;
-  const warnings = [status.event_error, ...(page?.warnings || [])].filter(Boolean);
+  const warnings = [status.event_error, ...(page?.warnings || [])].filter(
+    Boolean,
+  );
   $("#event-gap").textContent = [
+    status.detailed_tracing === false
+      ? "详细阶段追踪已关闭，必需样本与生命周期记录仍保留"
+      : null,
     `事件缓冲上限 ${showValue(limit)}`,
     `主控丢失 ${status.dropped_events ?? 0}`,
     `Worker 丢失 ${(status.worker_dropped_events || []).join(" / ") || "未记录"}`,
@@ -753,9 +766,7 @@ async function refresh() {
     if (needsEventRecovery) {
       needsEventRecovery = false;
       if (view === "results" && selected)
-        await loadEvents(false).catch((error) =>
-          message(error.message, true),
-        );
+        await loadEvents(false).catch((error) => message(error.message, true));
     }
   }
 }
@@ -803,7 +814,9 @@ $("#stop").addEventListener("click", async () => {
     if (run !== selected) return;
     $("#state").textContent = states[result.state] || result.state;
     if (result.state === "stopping")
-      message("停止请求已确认。当前 Step 完成后保存检查点，终态等待资源清理确认。");
+      message(
+        "停止请求已确认。当前 Step 完成后保存检查点，终态等待资源清理确认。",
+      );
     await refresh();
   } catch (e) {
     message(e.message, true);
@@ -823,7 +836,10 @@ $("#resume-form").addEventListener("submit", async (event) => {
     const plan = await command(`${base()}/preflight`, parameters);
     if (revision !== recoveryRevision) return;
     if (plan.valid)
-      resumePlan = { ...parameters, confirmation_token: plan.confirmation_token };
+      resumePlan = {
+        ...parameters,
+        confirmation_token: plan.confirmation_token,
+      };
     facts("#preflight-details", [
       ["检查点", plan.checkpoint_id],
       ["源 Attempt", plan.source_attempt_id],

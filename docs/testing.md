@@ -83,3 +83,35 @@ JUnit 的 `fault_timing` 属性随故障用例保存。进程内保存和预检�
 ```sh
 uv run --no-sync python -m nano_verl.evidence docs/evidence/storage-faults/*.json
 ```
+
+
+## 运行时故障与停止验收
+
+在已执行 `make setup` 的 Linux 仓库根目录运行以下检查。使用双 CPU Rank、内置 Tiny GRU 和种子 42，所有 Run 目录和 Ray 命名空间均由测试创建。
+
+```sh
+mkdir -p .local/test-results
+HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 CUDA_VISIBLE_DEVICES='' RAY_USAGE_STATS_ENABLED=0 \
+  RAY_ENABLE_UV_RUN_RUNTIME_ENV=0 OMP_NUM_THREADS=1 uv run --no-sync pytest -q \
+  tests/test_fault_runtime.py --junitxml=.local/test-results/fault-runtime.xml
+```
+
+- F01 在本次 Attempt 创建并登记 Rank 0 后注入 Rank 1 创建错误。用 GCS 查询 Rank 0 Actor 和 placement group 的清理终态。在同一共享 Ray 实例上运行无故障对照，核对独立命名空间中的 Actor 仍能应答。
+- F02 分别终止真实 Rank 1，并在真实 Rank 1 更新时停滞。停滞用例设置阶段时限 7 秒、DDP 时限 60 秒，保持默认 2 秒心跳。观察心跳继续推进，用户 Stop 及时确认，随后阶段超时令 Run 失败，且该 Step 未提交。
+- F06 分别在首次 rollout 后退出 Controller，以及在正常清理前登记一个受控的身份不匹配条目。核对独立 watcher 清理已登记的真实资源，身份不明的用例保留占用并拒绝新启动及恢复。
+- 正常 Stop 检查停止确认与安全边界保存。独立进程接收 SIGTERM 后继续运行，用真实 SIGKILL 和 watcher 的发送记录核对默认 5 秒升级宽限。单步无故障对照核对两份不同 Rank 的回执与完整提交。
+
+JUnit 的 `fault_timing` 由一个 pytest 进程用 `monotonic_ns` 每 25 ms 观察，记录第一次看到的边界。同一轮读到两项状态时，两项观察时间可能相同。清理才暴露的身份不匹配没有故障专属的终止请求，该项保留 null。独立的 `runtime_result` 和 `termination` 属性记录 Run/Attempt、阶段、Rank、故障原因、资源查询与 watcher 自身时钟。验收不跨观察者计算时间差。阶段停滞验证实际执行 7 秒配置，正式默认值仍为 300 秒。
+
+
+[实测记录目录](evidence/runtime-faults/)保存 7 份已校验的证据，涵盖 F01、F02、F06、正常 Stop 和升级宽限。阶段停滞用例记录实际检测原因，更新阶段仍观察到连续心跳。独立 watcher 的健康心跳组件用例也通过。
+
+```sh
+uv run --no-sync python -m nano_verl.evidence docs/evidence/runtime-faults/*.json
+```
+
+## 界面性能与目标用户验收
+
+#54 提供[HTTP/Chromium/追踪开销工具](interface-acceptance.md)，从干净源码提交执行并输出同 schema 证据；合成性能记录不作为训练历史。`tests/test_acceptance_tools.py` 包含阈值、夹具和真实 HTTP 服务器检查。证据 schema 接受基线已有的 NFR 标识（U01–04、C01–02、R01–05、P01–02、S01–02），不扩展未知验收编号。
+
+#25 的至少 10 位非开发用户研究按负责人 2026-12-07 要求本轮暂缓；[规程](usability-study.md)保留供后续补测，不作为当前阻塞。空白、pilot 或不足人数的记录不得判为通过；代理和单元测试数据不能充当真实受试者。

@@ -65,4 +65,5 @@ ignore = ["E501"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 markers = ["integration: numerical, model, or multi-process tests, run explicitly", "gpu: requires separately authorized GPU resources"]

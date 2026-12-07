@@ -36,6 +36,7 @@ class TrainingWorker:
         self.used = False
         self.loaded = False
         self.events = None
+        self.supervisor = None
         if self.context.get("run_dir"):
             from nano_verl.events import EventRecorder
 
@@ -44,17 +45,18 @@ class TrainingWorker:
                 self.context["attempt_id"],
                 rank=rank,
                 limit=self.config.event_limit,
+                enabled=self.config.detailed_tracing,
             )
         if self.context.get("supervisor_path"):
             import ray
 
-            supervisor = Supervisor(
+            self.supervisor = Supervisor(
                 self.context["supervisor_path"], self.context["supervisor_nonce"]
             )
             actor_id = ray.get_runtime_context().get_actor_id()
-            supervisor.register_actor(self.context["actor_name"], actor_id)
-            supervisor.register_process(actor_id, os.getpid(), kind="ray-worker")
-            if supervisor.read()["state"] != "monitoring":
+            self.supervisor.register_actor(self.context["actor_name"], actor_id, rank=rank)
+            self.supervisor.register_process(actor_id, os.getpid(), kind="ray-worker")
+            if self.supervisor.read()["state"] != "monitoring":
                 raise RuntimeError("Attempt ended during Worker construction")
         torch.set_num_threads(self.config.threads_per_worker)
 
@@ -209,6 +211,10 @@ class TrainingWorker:
             and fault.get("step") == self.policy_version + 1
             and fault.get("rank", 0) == self.rank
         ):
+            if self.supervisor:
+                self.supervisor.record_fault(
+                    "phase_stall", step=self.policy_version + 1, rank=self.rank
+                )
             time.sleep(self.config.phase_timeout_s + self.config.cleanup_timeout_s + 2)
         data = {key: value.to(self.device) for key, value in batch.items()}
         actual = torch.tensor(
@@ -405,26 +411,31 @@ class WorkerGroup:
                 self.supervisor.register_placement(self.placement.id.hex())
             ray.get(self.placement.ready(), timeout=self.config.timeout_seconds)
             remote = ray.remote(max_restarts=0, max_task_retries=0)(TrainingWorker)
+            fault = self.context.get("fault_plan") or {}
             for rank in range(self.world_size):
-                fault = self.context.get("fault_plan") or {}
-                if fault.get("kind") == "actor_create_failure" and rank == 1:
-                    raise RuntimeError("injected F01: creating the second Actor failed")
-                name = f"nv-{self.context['attempt_id']}-r{rank}"
-                worker = remote.options(
-                    name=name,
-                    num_cpus=self.config.threads_per_worker,
-                    num_gpus=1 if self.config.device == "cuda" else 0,
-                    scheduling_strategy=PlacementGroupSchedulingStrategy(
-                        placement_group=self.placement,
-                        placement_group_bundle_index=rank,
-                    ),
-                ).remote(rank, self.config.to_dict(), {**self.context, "actor_name": name})
-                self.workers.append(worker)
-                if self.supervisor:
-                    self.supervisor.register_actor(name, worker._actor_id.hex())
-                self.worker_info.append(
-                    ray.get(worker.identity.remote(), timeout=self.config.init_timeout_s)
-                )
+                try:
+                    if fault.get("kind") == "actor_create_failure" and rank == 1:
+                        if self.supervisor:
+                            self.supervisor.record_fault("actor_create_failure", step=1, rank=rank)
+                        raise RuntimeError("injected F01: creating the second Actor failed")
+                    name = f"nv-{self.context['attempt_id']}-r{rank}"
+                    worker = remote.options(
+                        name=name,
+                        num_cpus=self.config.threads_per_worker,
+                        num_gpus=1 if self.config.device == "cuda" else 0,
+                        scheduling_strategy=PlacementGroupSchedulingStrategy(
+                            placement_group=self.placement,
+                            placement_group_bundle_index=rank,
+                        ),
+                    ).remote(rank, self.config.to_dict(), {**self.context, "actor_name": name})
+                    self.workers.append(worker)
+                    if self.supervisor:
+                        self.supervisor.register_actor(name, worker._actor_id.hex(), rank=rank)
+                    self.worker_info.append(
+                        ray.get(worker.identity.remote(), timeout=self.config.init_timeout_s)
+                    )
+                except Exception as error:
+                    raise GroupCallError("create actor", rank, error, {}) from error
             host, port = ray.get(
                 self.workers[0].endpoint.remote(), timeout=self.config.timeout_seconds
             )
@@ -434,7 +445,11 @@ class WorkerGroup:
             return self
         except BaseException as error:
             if self.supervisor and self.supervisor.read()["request"] is None:
-                self.supervisor.finish("failed", f"initialization: {type(error).__name__}: {error}")
+                self.supervisor.finish(
+                    "failed",
+                    f"initialization: {type(error).__name__}: {error}",
+                    rank=getattr(error, "rank", None),
+                )
             self.close()
             raise
 
@@ -535,7 +550,9 @@ class WorkerGroup:
     def __exit__(self, exc_type, error, traceback):
         if self.supervisor:
             if error is not None and self.supervisor.read()["request"] is None:
-                self.supervisor.finish("failed", f"{type(error).__name__}: {error}")
+                self.supervisor.finish(
+                    "failed", f"{type(error).__name__}: {error}", rank=getattr(error, "rank", None)
+                )
             elif self.supervisor.read()["request"] is None:
                 self.supervisor.finish(
                     "failed", "Controller left WorkerGroup without a finalization request"

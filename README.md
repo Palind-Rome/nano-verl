@@ -90,3 +90,9 @@ nano-verl train --config /tmp/variant.json --output runs
 
 设计参考 [verl](https://github.com/verl-project/verl)、[HybridFlow](https://verl.readthedocs.io/en/latest/hybrid_flow.html) 和 [GRPO / DeepSeekMath](https://arxiv.org/html/2402.03300)。
 代码保留 MIT 许可。模型、数据和依赖遵循各自许可；不将已有算法与框架思想作为原创成果。
+
+## 界面验收工具
+
+[HTTP/浏览器性能与断连检查](docs/interface-acceptance.md)提供可重复本机命令；[目标用户测试规程](docs/usability-study.md)提供匿名记录与判定工具。自动化验收和真实用户结果分别记录，不以自动化通过代替至少 10 位用户的实测。
+
+负责人已要求本轮暂缓真人用户测试，记录为未实测；当前继续推进自动化验收，双 GPU 验收仍等待资源。

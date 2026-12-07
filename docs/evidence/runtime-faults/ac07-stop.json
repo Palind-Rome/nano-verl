@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "evidence_kind": "cpu-integration",
+  "status": "passed",
+  "criteria": [
+    "AC07"
+  ],
+  "result": "真实双 Rank 控制器在训练后确认 Stop，响应 20.82 ms。已提交并保存到 Step 2，终态 Stopped 且清理成功。进程身份查询结果为 controller(3815)=exited, 3839504abb67307583dc7b2402000000(4116)=exited, 48b303f3fad0cfab070f0bc602000000(4287)=exited, ray-dashboard-0(3911)=exited, ray-gcs_server-0(3820)=exited, ray-host(3819)=exited, ray-log_monitor-0(3968)=exited, ray-monitor-0(3910)=exited, ray-raylet-0(3969)=exited, ray-service-4044-24577(4044)=exited, ray-service-4046-24578(4046)=exited。",
+  "execution": {
+    "commit": "188126098f9c1cf472f7da6c53b24167a7610ddd",
+    "uv_lock_sha256": "eb05e65e7e17945f1b46142b5ec433ec0cad2b059153d56154a3d151db79de75",
+    "environment": {
+      "os": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "python": "3.12.3",
+      "dependencies": "torch==2.6.0+cpu, ray==2.59.0, pytest==9.1.1, uv==0.12.5",
+      "hardware": "AMD Ryzen 9 7845HX with Radeon Graphics",
+      "model": "Built-in Tiny GRU, sha256 70d2fc1a6d557b55ba7b3fdb183e30ebac50d9f57f1a7c543cccbe500aaa5e1f",
+      "data": "Built-in arithmetic data, sha256 ea41d8f56d35d5b9c663927608847c271dc884f118a7429784e8e5b0c8fab4ac"
+    },
+    "command": "HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 CUDA_VISIBLE_DEVICES='' RAY_USAGE_STATS_ENABLED=0 RAY_ENABLE_UV_RUN_RUNTIME_ENV=0 OMP_NUM_THREADS=1 NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost uv run --no-sync pytest -q tests/test_fault_runtime.py tests/test_supervisor.py::test_phase_timeout_is_independent_of_healthy_heartbeats --basetemp=.local/fault-runtime-runs-1881260 --junitxml=.local/test-results/fault-runtime-1881260.xml",
+    "exit_code": 0,
+    "started_at": "2026-12-07T21:03:09+08:00",
+    "finished_at": "2026-12-07T21:04:54+08:00",
+    "seed": 42,
+    "run_id": "stop",
+    "attempt_id": "a-33df3a24209f480ebec6",
+    "limitations": "本机共享应用服务，微型双 CPU Rank/Ray/Gloo。覆盖本次安全边界停止。"
+  }
+}

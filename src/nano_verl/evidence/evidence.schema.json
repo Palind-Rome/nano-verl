@@ -10,7 +10,7 @@
     "status": {"enum": ["pending", "blocked", "passed", "failed"]},
     "criteria": {
       "type": "array", "minItems": 1, "uniqueItems": true,
-      "items": {"type": "string", "pattern": "^(AC(0[1-9]|1[0-9]|2[0-2])|F0[1-8])$"}
+      "items": {"type": "string", "pattern": "^(AC(0[1-9]|1[0-9]|2[0-2])|F0[1-8]|NFR-(U0[1-4]|C0[12]|R0[1-5]|P0[12]|S0[12]))$"}
     },
     "result": {
       "$ref": "#/$defs/text",
