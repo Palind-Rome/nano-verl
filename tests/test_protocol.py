@@ -65,9 +65,10 @@ def report_sequences():
         (ack(1, success=False, error="rank failed", candidate_version=None), 5),
         (ack(1, token=token(step_num=5, policy_version=4)), 5),
     ]:
-        sequences.extend(
-            (stream, expected) for stream in set(permutations([first, first, old, last]))
-        )
+        # Keep pytest node order reproducible across processes and hash seeds.
+        streams = dict.fromkeys(permutations([first, first, old, last]))
+        assert len(streams) == 12
+        sequences.extend((stream, expected) for stream in streams)
     assert len(sequences) == 36
     return sequences
 

@@ -40,6 +40,26 @@ Web 默认监听 127.0.0.1，生产页面只读取真实记录，不注入演示
 真实 Ray CPU 集成需显式 `make integration`；GPU 验收和服务器使用另行获得用户授权。
 模型从固定本地目录加载，默认禁止网络下载与远程自定义代码。
 
+### 复现作业二的协议演算（CPU）
+
+在 Linux / WSL2 执行 `make setup` 后运行以下命令。三组固定输入分别检查 A1 从 v5 收到 36 种回执顺序、C6 的 6 个发布或损坏边界，以及两个 Rank 各有 2 和 6 个有效 Token 时的归一化。
+
+```sh
+uv run --no-sync pytest -q \
+  tests/test_protocol.py::test_assignment_two_36_receipt_orders \
+  tests/test_checkpoint_store.py::test_assignment_two_checkpoint_boundaries \
+  tests/test_assignment2_protocol.py::test_assignment_two_token_normalization
+uv run --no-sync pytest -q tests/test_validate_cli.py tests/test_fault_catalog.py tests/test_evidence.py
+```
+
+预期仅在本步两个 Rank 均成功且记录落盘后提交 v6。按边界顺序，从磁盘重新发现的步号为 `[5, 5, 5, 5, 6, 5]`。Token 全局均值与 W/M 缩放结果均为 2.5，直接平均两个局部均值得到 2.0。CLI 测试另覆盖有效输入和 JSONL 后段非法行的拒绝路径。
+
+[F01–F08 用例目录](docs/evidence/fault-cases.json)给出注入位置、对照和预期结果。计时和结果按[证据格式](docs/testing.md#证据格式)记录。用下列命令校验上述 43 项的[协议实测记录](docs/evidence/assignment2-protocol.json)。
+
+```sh
+uv run --no-sync python -m nano_verl.evidence docs/evidence/assignment2-protocol.json
+```
+
 ## 导出与派生
 
 导出绑定一个固定记录截点，包含 Attempt 历史、失败诊断、样本、指标、事件、检查点清单和来源信息。归档不包含权重、凭据或本地绝对路径。

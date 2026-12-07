@@ -38,6 +38,18 @@ tests/test_algorithms.py 和 test_data.py 旧有 integration 标记较宽，因�
 ## 证据格式
 
 每份证据记录提交 SHA、uv.lock 摘要、Python/依赖、硬件、模型/数据本地摘要、种子、完整命令、退出码、开始/结束时间、Run/Attempt、AC/F 编号、实际结果与限制。
-JUnit 放 `.local/test-results/`，大型日志和权重不进 Git；PR 提供可访问的制品链接与摘要。Q01 任务将统一机器可读证据校验。
+JUnit 放 `.local/test-results/`，大型日志和权重不进 Git；PR 提供可访问的制品链接与摘要。[执行记录 schema](../src/nano_verl/evidence/evidence.schema.json) 与 [F01–F08 用例目录](evidence/fault-cases.json)分别描述实际观察和试验设计。旧版探索性证据保留原格式。
 合成协议、微型 CPU、真实 GPU、查询性能、用户研究分别标记 evidence_kind，不能互相替代。
 没有执行的条目保留 pending/blocked；不得将跳过测试计为通过。
+
+每个 JSON 文件记录一种 `evidence_kind`，取值为 `protocol`、`cpu-integration`、`gpu`、`performance` 或 `usability`。同一个 AC 可以关联多份记录。协议演算使用受控消息、文件及张量；真实进程清理、断电后的文件持久性和双卡数值各需独立实测。
+
+下面在仓库根目录验证一份待执行的双卡验收计划。删去 `result` 再执行同一命令，应得到字段错误与非零退出码。
+
+```sh
+mkdir -p .local
+echo '{"schema_version":1,"evidence_kind":"gpu","status":"pending","criteria":["AC03"],"result":"待取得双卡资源并运行 10 步"}' > .local/pending.json
+uv run --no-sync python -m nano_verl.evidence .local/pending.json
+```
+
+已运行的用例填写 `execution` 和实际结果。故障时间使用同一观察进程的 `monotonic_ns`，依次记录注入、检出、请求终止、确认清理或报告清理失败。没有观察到的边界填 null 并注明原因，不能用其他进程的时钟补齐或把耗时记为零。保留命令失败的原始退出码；校验命令的成功只说明记录格式有效。

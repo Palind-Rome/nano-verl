@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "evidence_kind": "protocol",
+  "status": "passed",
+  "criteria": [
+    "F03",
+    "F04",
+    "AC14",
+    "AC21"
+  ],
+  "result": "43 passed: 36 ACK orders, six disk images yielding [5,5,5,5,6,5], and masked Token losses of 2.5 (global), 2.5 (W/M), 2.0 (local means).",
+  "execution": {
+    "commit": "fa72e2f2473449c63bc66bd77d974caf2679c965",
+    "uv_lock_sha256": "eb05e65e7e17945f1b46142b5ec433ec0cad2b059153d56154a3d151db79de75",
+    "environment": {
+      "os": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "python": "3.12.3",
+      "dependencies": "torch==2.6.0+cpu, pytest==9.1.1",
+      "hardware": "AMD Ryzen 7 8845H w/ Radeon 780M Graphics",
+      "model": "No model; fixed log probabilities and advantages.",
+      "data": "Synthetic two-rank ACKs, checkpoint payloads and masked scalar contributions embedded in the three test nodes at this commit."
+    },
+    "command": "PYTHONHASHSEED=42 CUDA_VISIBLE_DEVICES='' uv run --no-sync pytest -q tests/test_protocol.py::test_assignment_two_36_receipt_orders tests/test_checkpoint_store.py::test_assignment_two_checkpoint_boundaries tests/test_assignment2_protocol.py::test_assignment_two_token_normalization",
+    "exit_code": 0,
+    "started_at": "2026-12-07T07:50:01.574723+00:00",
+    "finished_at": "2026-12-07T07:50:10.441470+00:00",
+    "seed": 42,
+    "run_id": null,
+    "attempt_id": null,
+    "fault_timing": {
+      "clock": "monotonic_ns",
+      "observer": "protocol test harness",
+      "t_fault": null,
+      "t_detect": null,
+      "t_terminate": null,
+      "t_clean": null,
+      "unobserved_reason": "These tests enumerate protocol states. No process fault, termination or cleanup latency was measured."
+    },
+    "limitations": "Deterministic message delivery, local filesystem with synthetic rank states and CPU tensor arithmetic. No Ray/DDP, GPU, actual power loss or latency measurement."
+  }
+}
