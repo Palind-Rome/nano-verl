@@ -53,6 +53,11 @@ def cleanup_owned_root(root):
                         time.sleep(0.05)
                     if identity.status() == "running":
                         identity.send_signal(signal.SIGKILL)
+                        end = time.monotonic() + 5
+                        while identity.status() == "running" and time.monotonic() < end:
+                            time.sleep(0.05)
+                if identity.status() != "exited":
+                    problems.append(run["run_id"] + ":controller")
             # Resources can only start after a Supervisor exists; recheck after
             # the identity-bound child has stopped in case startup raced us.
             supervisor = app._supervisor(path, attempt)

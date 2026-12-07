@@ -193,3 +193,22 @@ def test_real_http_benchmark_uses_own_server_and_snapshot_pages(tmp_path):
         }
     assert identity.status() == "exited"
     assert json.loads((root / "benchmark.json").read_text())["runs"] == 3
+
+
+def test_memory_sampler_reads_verified_local_process_and_stops(tmp_path):
+    import os
+    import time
+
+    from nano_verl.lifecycle_io import write_json
+    from scripts.acceptance.tracing import MemorySampler
+
+    registry = tmp_path / "attempts" / "A0" / "supervisor.json"
+    write_json(
+        registry, {"controller": vars(ProcessIdentity.capture(os.getpid())), "processes": {}}
+    )
+    with MemorySampler(tmp_path, "A0") as sampler:
+        end = time.monotonic() + 2
+        while sampler.samples < 2 and time.monotonic() < end:
+            time.sleep(0.02)
+    assert sampler.samples >= 2 and sampler.peak > 0
+    assert sampler.errors == [] and not sampler.thread.is_alive()

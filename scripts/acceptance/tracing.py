@@ -57,15 +57,18 @@ class MemorySampler:
                         rss = int(
                             Path(f"/proc/{identity.pid}/statm").read_text().split()[1]
                         ) * os.sysconf("SC_PAGE_SIZE")
-                    except (FileNotFoundError, ProcessLookupError):
-                        continue
+                    except (FileNotFoundError, ProcessLookupError, IndexError, ValueError):
+                        if identity.status() != "running":
+                            continue
+                        raise
                     if identity.status() == "running":
                         total += rss
                 self.samples += 1
                 self.peak = max(self.peak, total)
-            except (OSError, ValueError, KeyError) as error:
+            except Exception as error:
                 if len(self.errors) < 8:
-                    self.errors.append(str(error))
+                    self.errors.append(f"{type(error).__name__}: {error}")
+                return  # A failed observer cannot silently report a valid peak.
 
     def __enter__(self):
         self.thread.start()
