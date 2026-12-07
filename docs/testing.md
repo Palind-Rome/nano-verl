@@ -53,3 +53,27 @@ uv run --no-sync python -m nano_verl.evidence .local/pending.json
 ```
 
 已运行的用例填写 `execution` 和实际结果。故障时间使用同一观察进程的 `monotonic_ns`，依次记录注入、检出、请求终止、确认清理或报告清理失败。没有观察到的边界填 null 并注明原因，不能用其他进程的时钟补齐或把耗时记为零。保留命令失败的原始退出码；校验命令的成功只说明记录格式有效。
+
+## 部分提交、存储与恢复故障矩阵
+
+在已执行 `make setup` 的 Linux 仓库根目录运行：
+
+```sh
+mkdir -p .local/test-results
+PYTHONHASHSEED=42 uv run --no-sync pytest -q tests/test_fault_update.py tests/test_fault_storage.py \
+  --junitxml=.local/test-results/fault-storage.xml
+HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 CUDA_VISIBLE_DEVICES='' RAY_USAGE_STATS_ENABLED=0 \
+  RAY_ENABLE_UV_RUN_RUNTIME_ENV=0 OMP_NUM_THREADS=1 uv run --no-sync pytest -q \
+  tests/test_lifecycle.py::test_real_training_rolls_back_to_c5_without_deleting_a0_step6 \
+  tests/test_lifecycle.py::test_partial_save_preserves_c5_while_control_publishes_c6 \
+  --junitxml=.local/test-results/fault-recovery.xml
+```
+
+| 用例 | 故障和对照 | 核查结果 |
+| --- | --- | --- |
+| F03 | 两个本地 CPU SGD 更新，对照两份有效 ACK；故障组在 Rank 1 更新之后抛错，再送入迟到和重复 ACK | 重新打开日志，对照只提交一次第 6 步；故障组保留失败诊断且只提交到第 5 步 |
+| F04 | 完整 C6 对照；写完 Rank 0 中断，发布清单时注入 ENOSPC/EACCES，或已发布后 latest 写入报错 | 重开目录并按 ID 验证 C5/C6；发布前拒绝 C6，发布后能扫描发现 C6 且重试不会重写分片 |
+| F05 | 每例从完整 C5、C6 开始，单独删除优化器、等长篡改模型，或只改变 world_size、代码摘要、数据摘要、目标步 | 损坏检查给出具体文件；不兼容检查给出具体字段。完整对照从 C6 继续第 7 步 |
+| F04 / F08 真实 CPU | 两个 Ray Actor / Gloo；第 6 步部分保存，或 A0/7 收到错误 Attempt 的回执；相同配置和种子的独立 Run 作无注入对照 | 区分已提交步与可恢复步；从 C5 重做 6 直至 15，在隔离原 Run 后读取 ZIP，核对当前轨迹、A0/6 和 A0/7 失败事件 |
+
+JUnit 的 `fault_timing` 属性随故障用例保存。进程内保存和预检可观察注入与拒绝；真实训练的测试进程每 50 ms 轮询运行状态，并在核实登记进程退出后记录清理观察时间。子进程内的注入和终止请求时间留空。该组验证覆盖受控系统调用错误、真实文件重开和进程恢复；掉电后的目录 fsync 持久性仍需单独实验。

@@ -7,6 +7,7 @@ import pytest
 
 from nano_verl.application import Application
 from nano_verl.checkpoint_store import CheckpointStore
+from nano_verl.query import ArchiveQuery, export_run
 from nano_verl.record_store import RecordStore
 from nano_verl.supervisor import ProcessIdentity
 
@@ -55,29 +56,49 @@ def assert_clean(app, run, state):
     return status
 
 
-def test_real_training_rolls_back_to_c5_without_deleting_a0_step6(app):
+def observe_failed_attempt(app, run, fault_clock):
+    # These are observations by this pytest process, on one monotonic clock.
+    deadline = time.monotonic() + 240
+    while not app.status(run).get("error"):
+        if time.monotonic() >= deadline:
+            pytest.fail(f"{run} did not report a fault")
+        time.sleep(0.05)
+    fault_clock("t_detect")
+    failed = assert_clean(app, run, "failed")
+    fault_clock("t_clean")
+    return failed
+
+
+def test_real_training_rolls_back_to_c5_without_deleting_a0_step6(
+    app, tmp_path, fault_clock, request
+):
+    training = config(steps=15, checkpoint_every=5)
     first = app.start(
-        config(steps=7, checkpoint_every=5),
+        training,
         run_id="lineage",
-        fault_plan={"kind": "stale_ack", "step": 7},
+        fault_plan={"kind": "stale_ack", "step": 7, "rank": 1},
     )
-    failed = assert_clean(app, "lineage", "failed")
+    request.node.user_properties.extend(
+        [("run_id", first["run_id"]), ("attempt_id", first["attempt_id"])]
+    )
+    failed = observe_failed_attempt(app, "lineage", fault_clock)
     assert failed["completed_step"] == 6
     records = RecordStore(app.path("lineage"))
     old = records.query(attempt=first["attempt_id"], step_num=6)["records"]
     assert len(old) == 4
     assert records.query(step_num=7)["missing_reason"] == "step_uncommitted"
     before = {p: p.read_bytes() for p in records.journal_paths()}
-    plan = app.preflight_resume("lineage", steps=7)
+    plan = app.preflight_resume("lineage", steps=15)
     assert plan["valid"] and plan["recoverable_step"] == 5 and plan["replay_from"] == 6
     with pytest.raises(ValueError, match="confirmation"):
-        app.resume("lineage", steps=7, confirmed=True)
+        app.resume("lineage", steps=15, confirmed=True)
     second = app.resume(
-        "lineage", steps=7, confirmed=True, confirmation_token=plan["confirmation_token"]
+        "lineage", steps=15, confirmed=True, confirmation_token=plan["confirmation_token"]
     )
+    request.node.user_properties.append(("recovered_attempt_id", second["attempt_id"]))
     assert second["attempt_id"] != first["attempt_id"]
     done = assert_clean(app, "lineage", "completed")
-    assert done["completed_step"] == 7 and done["dropped_events"] == 0
+    assert done["completed_step"] == 15 and done["dropped_events"] == 0
     for path, raw in before.items():
         assert path.read_bytes().startswith(raw)
     historical = records.query(attempt=first["attempt_id"], step_num=6)["records"]
@@ -86,15 +107,96 @@ def test_real_training_rolls_back_to_c5_without_deleting_a0_step6(app):
     ]
     assert {r["validity"] for r in historical} == {"historical"}
     current = records.query()["records"]
-    assert len(current) == 7 * 4
-    assert {r["attempt_id"] for r in current if r["step_num"] == 6} == {second["attempt_id"]}
-    assert {r["attempt_id"] for r in current if r["step_num"] == 5} == {first["attempt_id"]}
+    assert [(r["step_num"], r["attempt_id"]) for r in current] == [
+        (step, first["attempt_id"] if step <= 5 else second["attempt_id"])
+        for step in range(1, 16)
+        for _ in range(4)
+    ]
     for row in current:
         assert len(row["token_ids"]) == len(row["response_mask"]) == len(row["old_logprob"])
         assert row["sampling_version"] == row["step_num"] - 1
         assert row["record_status"] == "complete"
     commits = [p for p in records.iter_snapshot() if p["kind"] == "step_committed"]
     assert all(len(p["evidence"]["acknowledgements"]) == 2 for p in commits)
+
+    snapshot = records.snapshot()
+    failed_events = records.query(
+        "events", attempt=first["attempt_id"], step_num=7, snapshot_id=snapshot
+    )
+    assert any(
+        row.get("event") == "ack_rejected"
+        and row["details"]["ack"]["rank"] == 1
+        and row["details"]["reason"] == "unexpected attempt_id"
+        for row in failed_events["records"]
+    )
+    assert any(
+        row.get("event") == "fail" and row["details"]["stage"] == "update"
+        for row in failed_events["records"]
+    )
+    current_six = records.query(step_num=6, snapshot_id=snapshot)
+    archive_path = tmp_path / "lineage.zip"
+    assert export_run(records.path, archive_path, snapshot_id=snapshot)["snapshot_id"] == snapshot
+    detached = tmp_path / "detached-run"
+    records.path.rename(detached)
+    try:
+        offline = ArchiveQuery(archive_path)
+        assert offline.page(step_num=6) == current_six
+        replayed = offline.page(attempt=second["attempt_id"], step_num=6)["records"]
+        assert replayed == current_six["records"]
+        assert offline.page(attempt=first["attempt_id"], step_num=6)["records"] == historical
+        assert offline.page("events", attempt=first["attempt_id"], step_num=7) == failed_events
+    finally:
+        detached.rename(records.path)
+
+    control = app.start(training, run_id="lineage-control")
+    request.node.user_properties.extend(
+        [("control_run_id", control["run_id"]), ("control_attempt_id", control["attempt_id"])]
+    )
+    uninterrupted = assert_clean(app, "lineage-control", "completed")
+    assert uninterrupted["completed_step"] == 15
+    metrics = app.query(
+        "lineage-control", "metrics", attempt="all", snapshot_id=uninterrupted["snapshot_id"]
+    )["records"]
+    assert [(r["step_num"], r["attempt_id"]) for r in metrics] == [
+        (step, control["attempt_id"]) for step in range(1, 16)
+    ]
+    archive_path = tmp_path / "lineage-control.zip"
+    export_run(app.path("lineage-control"), archive_path, snapshot_id=uninterrupted["snapshot_id"])
+    assert ArchiveQuery(archive_path).page("metrics")["records"] == metrics
+
+
+def test_partial_save_preserves_c5_while_control_publishes_c6(app, fault_clock, request):
+    training = config(steps=6, checkpoint_every=1)
+    started = app.start(
+        training, run_id="partial-save", fault_plan={"kind": "partial_save", "step": 6, "rank": 0}
+    )
+    request.node.user_properties.extend(
+        [("run_id", started["run_id"]), ("attempt_id", started["attempt_id"])]
+    )
+    failed = observe_failed_attempt(app, "partial-save", fault_clock)
+    assert failed["completed_step"] == 6
+    assert "after Rank 0 state" in failed["error"]
+    store = CheckpointStore(app.path("partial-save"))
+    assert [item["step_num"] for item in store.discover()] == list(range(6))
+    assert store.latest()["step_num"] == 5
+    plan = app.preflight_resume("partial-save", steps=7)
+    assert plan["valid"] and plan["recoverable_step"] == 5 and plan["replay_from"] == 6
+    events = app.query("partial-save", "events", attempt=started["attempt_id"], step_num=6)
+    assert any(
+        row.get("event") == "fail" and row["details"]["stage"] == "checkpoint"
+        for row in events["records"]
+    )
+    assert not any(row.get("event") == "checkpoint_published" for row in events["records"])
+
+    control = app.start(training, run_id="save-control")
+    request.node.user_properties.extend(
+        [("control_run_id", control["run_id"]), ("control_attempt_id", control["attempt_id"])]
+    )
+    assert assert_clean(app, "save-control", "completed")["completed_step"] == 6
+    store = CheckpointStore(app.path("save-control"))
+    assert [item["step_num"] for item in store.discover()] == list(range(7))
+    latest = store.latest()
+    assert latest["source_attempt_id"] == control["attempt_id"] and latest["step_num"] == 6
 
 
 def test_stop_ack_is_fast_idempotent_and_cleanup_gates_new_attempt(app):
