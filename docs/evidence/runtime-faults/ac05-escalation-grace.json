@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "evidence_kind": "cpu-integration",
+  "status": "passed",
+  "criteria": [
+    "AC05"
+  ],
+  "result": "独立 watcher 向已登记 Linux 子进程实际发出 SIGTERM，子进程确认收到后仍运行。watcher 自身单调时钟测得 5.050 秒后发出 SIGKILL，子进程退出码为 -9，释放占用并确认清理成功。",
+  "execution": {
+    "commit": "188126098f9c1cf472f7da6c53b24167a7610ddd",
+    "uv_lock_sha256": "eb05e65e7e17945f1b46142b5ec433ec0cad2b059153d56154a3d151db79de75",
+    "environment": {
+      "os": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "python": "3.12.3",
+      "dependencies": "torch==2.6.0+cpu, ray==2.59.0, pytest==9.1.1, uv==0.12.5",
+      "hardware": "AMD Ryzen 9 7845HX with Radeon Graphics",
+      "model": "No model, isolated Linux child process.",
+      "data": "No training data."
+    },
+    "command": "HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 CUDA_VISIBLE_DEVICES='' RAY_USAGE_STATS_ENABLED=0 RAY_ENABLE_UV_RUN_RUNTIME_ENV=0 OMP_NUM_THREADS=1 NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost uv run --no-sync pytest -q tests/test_fault_runtime.py tests/test_supervisor.py::test_phase_timeout_is_independent_of_healthy_heartbeats --basetemp=.local/fault-runtime-runs-1881260 --junitxml=.local/test-results/fault-runtime-1881260.xml",
+    "exit_code": 0,
+    "started_at": "2026-12-07T21:03:09+08:00",
+    "finished_at": "2026-12-07T21:04:54+08:00",
+    "seed": 42,
+    "run_id": "grace",
+    "attempt_id": "A0",
+    "limitations": "真实 Linux 进程，专门复验默认 5 秒宽限。无 Ray、模型或 GPU。"
+  }
+}

@@ -102,3 +102,10 @@ HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 CUDA_VISIBLE_DEVICES='' RAY_USAGE_STATS_
 - 正常 Stop 检查停止确认与安全边界保存。独立进程接收 SIGTERM 后继续运行，用真实 SIGKILL 和 watcher 的发送记录核对默认 5 秒升级宽限。单步无故障对照核对两份不同 Rank 的回执与完整提交。
 
 JUnit 的 `fault_timing` 由一个 pytest 进程用 `monotonic_ns` 每 25 ms 观察，记录第一次看到的边界。同一轮读到两项状态时，两项观察时间可能相同。清理才暴露的身份不匹配没有故障专属的终止请求，该项保留 null。独立的 `runtime_result` 和 `termination` 属性记录 Run/Attempt、阶段、Rank、故障原因、资源查询与 watcher 自身时钟。验收不跨观察者计算时间差。阶段停滞验证实际执行 7 秒配置，正式默认值仍为 300 秒。
+
+
+[实测记录目录](evidence/runtime-faults/)保存 7 份已校验的证据，涵盖 F01、F02、F06、正常 Stop 和升级宽限。阶段停滞用例记录实际检测原因，更新阶段仍观察到连续心跳。独立 watcher 的健康心跳组件用例也通过。
+
+```sh
+uv run --no-sync python -m nano_verl.evidence docs/evidence/runtime-faults/*.json
+```

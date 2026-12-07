@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "evidence_kind": "cpu-integration",
+  "status": "passed",
+  "criteria": [
+    "F02",
+    "AC05",
+    "AC07"
+  ],
+  "result": "同配置无注入对照 f02-f06-control/a-7dc0941ed3ab4e7e9d21 完成。故障 phase_stall 于 update Step 1，注入 Rank 1。终态 failed，清理 succeeded。监督诊断为 phase_timeout:update。更新中观察到心跳序号 [10, 11, 12, 13, 14]。Stop 确认 9.59 ms，该 Step 未提交。同时通过独立 watcher 的健康心跳超时组件检查。注入至检出 6.987 秒，注入至清理结果 11.720 秒。检出至观察到终止请求 0.025 秒。清理后进程身份查询结果为 controller(2030)=exited, 145b4ae22ee807861871f4ae02000000(2502)=exited, 3b92c3fdd831d72c5f2fcbcf02000000(2330)=exited, ray-dashboard-0(2126)=exited, ray-gcs_server-0(2035)=exited, ray-host(2034)=exited, ray-log_monitor-0(2183)=exited, ray-monitor-0(2125)=exited, ray-raylet-0(2184)=exited, ray-service-2259-20123(2259)=exited, ray-service-2261-20123(2261)=exited。",
+  "execution": {
+    "commit": "188126098f9c1cf472f7da6c53b24167a7610ddd",
+    "uv_lock_sha256": "eb05e65e7e17945f1b46142b5ec433ec0cad2b059153d56154a3d151db79de75",
+    "environment": {
+      "os": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "python": "3.12.3",
+      "dependencies": "torch==2.6.0+cpu, ray==2.59.0, pytest==9.1.1, uv==0.12.5",
+      "hardware": "AMD Ryzen 9 7845HX with Radeon Graphics",
+      "model": "Built-in Tiny GRU, sha256 70d2fc1a6d557b55ba7b3fdb183e30ebac50d9f57f1a7c543cccbe500aaa5e1f",
+      "data": "Built-in arithmetic data, sha256 ea41d8f56d35d5b9c663927608847c271dc884f118a7429784e8e5b0c8fab4ac"
+    },
+    "command": "HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 CUDA_VISIBLE_DEVICES='' RAY_USAGE_STATS_ENABLED=0 RAY_ENABLE_UV_RUN_RUNTIME_ENV=0 OMP_NUM_THREADS=1 NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost uv run --no-sync pytest -q tests/test_fault_runtime.py tests/test_supervisor.py::test_phase_timeout_is_independent_of_healthy_heartbeats --basetemp=.local/fault-runtime-runs-1881260 --junitxml=.local/test-results/fault-runtime-1881260.xml",
+    "exit_code": 0,
+    "started_at": "2026-12-07T21:03:09+08:00",
+    "finished_at": "2026-12-07T21:04:54+08:00",
+    "seed": 42,
+    "run_id": "phase-stall",
+    "attempt_id": "a-070afe73248a444fa7f0",
+    "limitations": "本机双 CPU Rank/Ray/Gloo。pytest 单一观察者每 25 ms 轮询，同轮观测可能同时间。此用例执行 7 秒阶段时限与 60 秒 DDP 时限，心跳保持默认 2 秒。",
+    "fault_timing": {
+      "clock": "monotonic_ns",
+      "observer": "pytest pid=36 poll=0.025s tests/test_fault_runtime.py::test_runtime_fault_against_completed_control[phase_stall]",
+      "t_fault": 206035309513,
+      "t_detect": 213021902948,
+      "t_terminate": 213047135173,
+      "t_clean": 217755086651
+    }
+  }
+}
