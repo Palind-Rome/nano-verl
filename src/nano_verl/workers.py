@@ -45,6 +45,7 @@ class TrainingWorker:
                 self.context["attempt_id"],
                 rank=rank,
                 limit=self.config.event_limit,
+                enabled=self.config.detailed_tracing,
             )
         if self.context.get("supervisor_path"):
             import ray

@@ -31,6 +31,7 @@ CONTROL_FIELDS = {
     "terminate_grace_s",
     "cleanup_timeout_s",
     "event_limit",
+    "detailed_tracing",
 }
 
 
@@ -69,6 +70,7 @@ class TrainConfig:
     terminate_grace_s: float = 5.0
     cleanup_timeout_s: float = 30.0
     event_limit: int = 10000
+    detailed_tracing: bool = True
 
     @classmethod
     def from_dict(cls, value: dict[str, Any]) -> TrainConfig:
@@ -78,6 +80,8 @@ class TrainConfig:
         if unknown:
             raise ValueError(f"unknown configuration fields: {', '.join(sorted(unknown))}")
         obj = cls(**copy.deepcopy(value))
+        if type(obj.detailed_tracing) is not bool:
+            raise ValueError("detailed_tracing must be boolean")
         for name, low, high in [
             ("world_size", 1, 64),
             ("steps", 1, 1000000),

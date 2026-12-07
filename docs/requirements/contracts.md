@@ -76,3 +76,7 @@ Web 与 CLI 只做输入输出适配，不各自实现训练/恢复规则。异�
 CLI 已有 `--run-dir` 形式可保留；新增 trace 支持 --attempt/--step/--group/--sample/--json；参数细节以实现任务的接口测试为准。
 HTTP 恢复分预检与确认。控制台读取 `GET /api/command-state` 的 `{blocker}`（可操作时为 null）控制启动和恢复按钮；写操作仍在锁内重新校验。状态含已知的 `failure_stage` 和 `failure_rank`；进程级故障没有可归属的 Rank 时，界面显示缺失。
 发布前明确旧 schema 策略：只读历史或显式迁移/拒绝；不静默删除、修改旧记录。
+
+## 可选详细阶段追踪
+
+`detailed_tracing` 为布尔运行控制，默认 true；关闭仅省略可选 stage_enter/stage_exit/fail 诊断事件，状态明确保留开关值。必需样本、指标、版本提交、Supervisor 故障和恢复谱系继续持久化。预算耗尽计入 dropped_events，主动关闭不伪装为记录丢失。运行成本测量与真实用户研究见[界面验收](../interface-acceptance.md)。

@@ -240,6 +240,7 @@ class Application:
             "run_id": records.run_id,
             "attempt_id": attempt_id,
             "state": "queued",
+            "detailed_tracing": cfg.detailed_tracing,
             "phase": "launching",
             "step": checkpoint["step_num"] if checkpoint else 0,
             "total_steps": cfg.steps,
