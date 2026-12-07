@@ -22,7 +22,7 @@ uv run --no-sync python scripts/check_delivery.py --dist dist --output "$out"
 
 复验脚本为 wheel 和 sdist 分别创建新环境，先按锁文件安装 CPU 依赖，再装指定制品。sdist 使用锁定的构建依赖。两套环境均从 checkout 之外执行已安装的 `nano-verl --help`，启动回环控制台，逐字节核对首页、JS 和 CSS，再运行下文的真实 Tiny CPU 演示。若使用代理，当前终端的 `NO_PROXY` 与 `no_proxy` 应包含 `127.0.0.1,localhost`。
 
-结果在 `$out/verification.json`，包含构建提交、锁文件及制品哈希。两套环境的 CLI、控制台、训练记录和导出 ZIP 各自在 `wheel/` 与 `sdist/` 下。训练目录可能含本地检查点和 Ray 认证文件，分享时使用验收 JSON 及脚本生成的导出 ZIP。
+结果在 `$out/verification.json`，包含构建提交、锁文件及制品哈希。 [#56 实测记录](evidence/delivery-install.json) · [两套安装的原始结果及 SHA256](evidence/delivery-install.raw.json)两套环境的 CLI、控制台、训练记录和导出 ZIP 各自在 `wheel/` 与 `sdist/` 下。训练目录可能含本地检查点和 Ray 认证文件，分享时使用验收 JSON 及脚本生成的导出 ZIP。
 
 ## 自备本地模型
 

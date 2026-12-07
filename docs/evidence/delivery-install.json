@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "evidence_kind": "cpu-integration",
+  "status": "passed",
+  "criteria": [
+    "AC09",
+    "AC11",
+    "AC12",
+    "AC17"
+  ],
+  "result": "wheel 和 sdist 分别在新环境安装。CLI、依赖检查以及首页、JS、CSS 的真实 HTTP 字节比较均通过。两套安装均在 Step 7 注入旧回执，确认 C5 后在新 Attempt 提交 Step 6–15，保留旧 Step 6。在同一快照离线重查当前与历史样本，确认导出结果一致。实际启动独立奖励派生 Run 并完成 7 步，基线配置与快照保持原身份。delivery-install.raw.json 保存制品、manifest、静态资源摘要及两套 Run/Attempt。",
+  "execution": {
+    "commit": "0cc6f37610b8504a7bfca8dbc0eec95c9d961828",
+    "uv_lock_sha256": "eb05e65e7e17945f1b46142b5ec433ec0cad2b059153d56154a3d151db79de75",
+    "environment": {
+      "os": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "python": "3.12.3",
+      "dependencies": "uv 0.12.5 (x86_64-unknown-linux-gnu), torch 2.6.0+cpu, ray 2.59.0, nano-verl-course 0.1.0",
+      "hardware": "AMD Ryzen 9 7845HX with Radeon Graphics",
+      "model": "Tiny GRU SHA256 70d2fc1a6d557b55ba7b3fdb183e30ebac50d9f57f1a7c543cccbe500aaa5e1f",
+      "data": "Built-in arithmetic dataset, 25 rows, SHA256 ea41d8f56d35d5b9c663927608847c271dc884f118a7429784e8e5b0c8fab4ac"
+    },
+    "command": "make check && uv run --no-sync python scripts/check_delivery.py --dist dist --output .local/delivery-check-0cc6f37",
+    "exit_code": 0,
+    "started_at": "2026-12-07T14:48:28.218988+00:00",
+    "finished_at": "2026-12-07T14:50:21.632588+00:00",
+    "seed": 42,
+    "run_id": "cpu-baseline",
+    "attempt_id": "a-aa42f813683b4eeb988f",
+    "limitations": "WSL2 loopback and isolated Tiny CPU/Ray/Gloo. Primary Attempt is the wheel installation. The raw report also identifies the sdist run."
+  }
+}
