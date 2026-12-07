@@ -67,7 +67,7 @@ Queued → Running → Stopping → Stopped；达到预算步数并保存清理�
 Stop 2 秒内确认，不在信号回调中直接执行保存。超时仍按失败处理。
 Supervisor 独立于 Controller，持有持久资源登记和心跳；登记每个已创建 Actor/进程/placement group，校验身份后终止。
 cleanup 非 succeeded 不释放逻辑占用标记；即使 OS 文件锁随主控死亡释放，也不得绕过残余资源检查。
-默认心跳2秒/失联10秒，故障后2秒请求终止、5秒升级、30秒确认；init/phase/save超时120/300/120秒。
+默认心跳 2 秒、失联 10 秒，故障检出后 2 秒内请求终止，SIGTERM 发出后至少 5 秒才升级，30 秒内确认清理结果。init/phase/save 默认超时分别为 120/300/120 秒。监督登记记录 watcher 的检出、终止请求、清理时点和逐进程信号。Actor 登记及故障诊断保留已知 Rank，运行状态读取监督结果。
 
 ## Web 与 CLI 共享服务
 
