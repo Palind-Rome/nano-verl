@@ -54,7 +54,11 @@ uv run --no-sync pytest -q tests/test_validate_cli.py tests/test_fault_catalog.p
 
 预期仅在本步两个 Rank 均成功且记录落盘后提交 v6。按边界顺序，从磁盘重新发现的步号为 `[5, 5, 5, 5, 6, 5]`。Token 全局均值与 W/M 缩放结果均为 2.5，直接平均两个局部均值得到 2.0。CLI 测试另覆盖有效输入和 JSONL 后段非法行的拒绝路径。
 
-[F01–F08 用例目录](docs/evidence/fault-cases.json)给出注入位置、对照和预期结果。计时和结果按[证据格式](docs/testing.md#证据格式)记录；实际执行记录可用 `uv run --no-sync python -m nano_verl.evidence FILE.json` 校验。
+[F01–F08 用例目录](docs/evidence/fault-cases.json)给出注入位置、对照和预期结果。计时和结果按[证据格式](docs/testing.md#证据格式)记录。用下列命令校验上述 43 项的[协议实测记录](docs/evidence/assignment2-protocol.json)。
+
+```sh
+uv run --no-sync python -m nano_verl.evidence docs/evidence/assignment2-protocol.json
+```
 
 ## 导出与派生
 
