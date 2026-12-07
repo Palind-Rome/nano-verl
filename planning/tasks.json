@@ -314,7 +314,7 @@
   {
     "key": "numerics",
     "title": "test(algorithm): 完成单双 Rank 数值验收与双卡证据",
-    "owner": "Aphrody-Dy",
+    "owner": "Palind-Rome",
     "reviewer": "onnisama",
     "areas": [
       "algorithm",
@@ -430,8 +430,8 @@
   {
     "key": "recovery-ui",
     "title": "feat(interface): 完成启动停止与恢复确认交互",
-    "owner": "wendaining",
-    "reviewer": "onnisama",
+    "owner": "onnisama",
+    "reviewer": "wendaining",
     "areas": [
       "interface"
     ],
@@ -489,7 +489,7 @@
   {
     "key": "evidence",
     "title": "test: 建立 AC 与 F01–F08 的证据和故障用例基线",
-    "owner": "onnisama",
+    "owner": "Aphrody-Dy",
     "reviewer": "Palind-Rome",
     "areas": [
       "verification"
@@ -546,8 +546,8 @@
   {
     "key": "fault-storage",
     "title": "test(storage): 验证部分提交、损坏与回滚历史",
-    "owner": "onnisama",
-    "reviewer": "Aphrody-Dy",
+    "owner": "Aphrody-Dy",
+    "reviewer": "onnisama",
     "areas": [
       "verification",
       "storage"
@@ -577,7 +577,7 @@
   {
     "key": "user-accept",
     "title": "test(interface): 验收查询性能、断连和学习者任务",
-    "owner": "onnisama",
+    "owner": "Palind-Rome",
     "reviewer": "wendaining",
     "areas": [
       "verification",

@@ -1,0 +1,97 @@
+{
+  "evidence_kind": "real-training-browser-and-cli",
+  "created_at": "2026-12-06T20:17:30+08:00",
+  "tested_code_commit": "754c38c",
+  "source_branch": "feat/19-trace-replay",
+  "environment": {
+    "host": "macOS Darwin 27.2.0 arm64",
+    "runtime": "Colima Ubuntu 24.04.4 LTS VM",
+    "python": "3.12.3",
+    "torch": "2.6.0+cpu",
+    "ray": "2.59.0",
+    "device": "cpu",
+    "world_size": 2,
+    "collective": "gloo",
+    "browser": "Google Chrome headless through Playwright 1.62.1"
+  },
+  "commands": [
+    "node scripts/check_trace_live.cjs",
+    "uv run --no-sync nano-verl trace --run-dir /tmp/nv19-runs/run-fb580703cd17 --attempt a-7ca69199a2ec48a6bcfc --step 13 --group G0000 --sample S000000 --snapshot rs2:ef955b26231d4d0e85f0fa0e7f6ce897:315:9311e556b1109b9d978cb4da91fd934577dc3a94e03a2a1a74b517df1116f59d --json",
+    "python3 scripts/compare_trace_json.py --web .local/test-results/web-sample.json --cli .local/test-results/cli-sample-page.json --output .local/test-results/trace-cli.json"
+  ],
+  "run": {
+    "run_id": "run-fb580703cd17",
+    "attempt_id": "a-7ca69199a2ec48a6bcfc",
+    "snapshot_id": "rs2:ef955b26231d4d0e85f0fa0e7f6ce897:315:9311e556b1109b9d978cb4da91fd934577dc3a94e03a2a1a74b517df1116f59d",
+    "request_id": "rollout-15c7878d79ed478085d7215d97702516",
+    "sample": {
+      "group_id": "G0000",
+      "sample_id": "S000000",
+      "step_num": 13
+    },
+    "final_state": "stopped"
+  },
+  "checks": {
+    "attempt_history_visible": true,
+    "stage_enter_and_exit_visible": true,
+    "request_filter_visible": true,
+    "event_to_sample_navigation": true,
+    "token_and_mask_detail": true,
+    "browser_disconnect_kept_training_running": true,
+    "reconnect_reloaded_persisted_events": true,
+    "same_sample_cli_equal": true,
+    "same_sample_record_sha256": "05bff0d647c6f502bee729bf3c8f2bc23145a1f560be7e9210be96473177ccb4",
+    "sample_record_keys": [
+      "advantage",
+      "answer",
+      "attempt_id",
+      "attention_mask",
+      "committed_seq",
+      "epsilon",
+      "global_valid_tokens",
+      "group_id",
+      "group_mean",
+      "group_std",
+      "id",
+      "loss_scale",
+      "missing_fields",
+      "old_logprob",
+      "prompt",
+      "prompt_id",
+      "prompt_length",
+      "rank_valid_tokens",
+      "record_status",
+      "response",
+      "response_mask",
+      "reward",
+      "reward_rule",
+      "rollout_rank",
+      "run_id",
+      "sample_id",
+      "sample_valid_tokens",
+      "sampling_version",
+      "schema_version",
+      "step_num",
+      "token_ids",
+      "update_padded_length",
+      "update_rank",
+      "validity",
+      "world_size"
+    ]
+  },
+  "artifacts": {
+    "screenshots": {
+      "console-trace-live.png": "99eae7eb823039314b9f0d4d39f7fe312e72bfaa2c3d7820fab7cfe778fda471",
+      "console-trace-events.png": "891fcad0b3a190605840a6ade3e73d026d2d87f842861371dfc8a31ffc64e02c",
+      "console-trace-offline.png": "646d518405f10e2502ef8ef3d29092af41e000369414bc4c0825b4ea42304732"
+    },
+    "web_sample": ".local/test-results/web-sample.json",
+    "cli_page": ".local/test-results/cli-sample-page.json"
+  },
+  "limitations": [
+    "CPU Tiny model and Gloo only. This is not a GPU or NCCL result.",
+    "The disconnect check uses a browser offline context. Training runs in a separate process and is not stopped by page fetch failures.",
+    "The screenshot and records come from one short Run. They do not replace the 10-user study or the dual-GPU numerical acceptance.",
+    "Design fixture screenshots remain synthetic and are not used as training evidence."
+  ]
+}

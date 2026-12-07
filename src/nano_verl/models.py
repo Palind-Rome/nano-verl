@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -72,10 +73,12 @@ def _model_config(config: dict[str, Any]) -> dict[str, Any]:
 def _hf_kwargs(config: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(config.get("path"), str) or not config["path"]:
         raise ValueError("model.path is required for kind='hf'")
+    if not Path(config["path"]).is_dir():
+        raise ValueError("model.path must be an existing local Hugging Face model directory")
     return {
         "trust_remote_code": False,
         "revision": config.get("revision", "main"),
-        "local_files_only": config.get("local_files_only", False),
+        "local_files_only": True,
     }
 
 
@@ -247,6 +250,7 @@ def generate_rollout(
         "attention_mask": attention_mask,
         "response_mask": response_mask,
         "responses": responses,
+        "prompt_lengths": prompt_lengths,
     }
 
 

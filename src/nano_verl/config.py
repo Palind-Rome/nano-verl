@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import math
@@ -10,6 +11,27 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+
+from nano_verl.rewards import REWARD_RULES
+
+CONTROL_FIELDS = {
+    "steps",
+    "max_minutes",
+    "timeout_seconds",
+    "logging",
+    "swanlab_project",
+    "swanlab_mode",
+    "checkpoint_every",
+    "ray_address",
+    "init_timeout_s",
+    "phase_timeout_s",
+    "save_timeout_s",
+    "heartbeat_interval_s",
+    "heartbeat_timeout_s",
+    "terminate_grace_s",
+    "cleanup_timeout_s",
+    "event_limit",
+}
 
 
 @dataclass(frozen=True)
@@ -38,6 +60,15 @@ class TrainConfig:
     update_epochs: int = 1
     swanlab_project: str = "nano-verl"
     swanlab_mode: str = "offline"
+    reward_rule: str = "numeric_answer"
+    init_timeout_s: float = 120.0
+    phase_timeout_s: float = 300.0
+    save_timeout_s: float = 120.0
+    heartbeat_interval_s: float = 2.0
+    heartbeat_timeout_s: float = 10.0
+    terminate_grace_s: float = 5.0
+    cleanup_timeout_s: float = 30.0
+    event_limit: int = 10000
 
     @classmethod
     def from_dict(cls, value: dict[str, Any]) -> TrainConfig:
@@ -46,7 +77,7 @@ class TrainConfig:
         unknown = set(value) - {f.name for f in fields(cls)}
         if unknown:
             raise ValueError(f"unknown configuration fields: {', '.join(sorted(unknown))}")
-        obj = cls(**value)
+        obj = cls(**copy.deepcopy(value))
         for name, low, high in [
             ("world_size", 1, 64),
             ("steps", 1, 1000000),
@@ -58,6 +89,7 @@ class TrainConfig:
             ("max_prompt_tokens", 1, 32768),
             ("update_epochs", 1, 32),
             ("seed", 0, 2**31 - 1),
+            ("event_limit", 1, 1000000),
         ]:
             n = getattr(obj, name)
             if type(n) is not int or not low <= n <= high:
@@ -68,6 +100,13 @@ class TrainConfig:
             "timeout_seconds",
             "max_minutes",
             "gradient_clip",
+            "init_timeout_s",
+            "phase_timeout_s",
+            "save_timeout_s",
+            "heartbeat_interval_s",
+            "heartbeat_timeout_s",
+            "terminate_grace_s",
+            "cleanup_timeout_s",
         ]:
             n = getattr(obj, name)
             if (
@@ -78,17 +117,26 @@ class TrainConfig:
             ):
                 raise ValueError(f"{name} must be a finite positive number")
         if (
+            obj.heartbeat_interval_s >= obj.heartbeat_timeout_s
+            or obj.terminate_grace_s >= obj.cleanup_timeout_s
+        ):
+            raise ValueError(
+                "heartbeat interval and termination grace must be smaller than their timeout"
+            )
+        if (
             isinstance(obj.clip_ratio, bool)
             or not isinstance(obj.clip_ratio, (float, int))
             or not 0 < obj.clip_ratio < 1
         ):
             raise ValueError("clip_ratio must be between 0 and 1")
-        if obj.device not in {"cpu", "cuda"}:
+        if not isinstance(obj.device, str) or obj.device not in {"cpu", "cuda"}:
             raise ValueError("device must be cpu or cuda")
-        if obj.balance not in {"samples", "tokens"}:
+        if not isinstance(obj.balance, str) or obj.balance not in {"samples", "tokens"}:
             raise ValueError("balance must be samples or tokens")
-        if obj.logging not in {"local", "swanlab"} or obj.swanlab_mode not in {"offline", "cloud"}:
+        if obj.logging not in ("local", "swanlab") or obj.swanlab_mode not in ("offline", "cloud"):
             raise ValueError("logging must be local/swanlab; swanlab_mode must be offline/cloud")
+        if not isinstance(obj.reward_rule, str) or obj.reward_rule not in REWARD_RULES:
+            raise ValueError("reward_rule must name a registered local rule")
         for name in ("data_path", "ray_address"):
             v = getattr(obj, name)
             if v is not None and (not isinstance(v, str) or not v.strip()):
@@ -98,7 +146,7 @@ class TrainConfig:
         if not isinstance(obj.model, dict):
             raise ValueError("model must be an object")
         kind = obj.model.get("kind", "tiny")
-        if kind not in {"tiny", "hf"}:
+        if not isinstance(kind, str) or kind not in {"tiny", "hf"}:
             raise ValueError("model.kind must be tiny or hf")
         allowed = {"kind", "path", "revision", "local_files_only", "hidden_size", "num_layers"}
         if set(obj.model) - allowed:
@@ -114,6 +162,10 @@ class TrainConfig:
                 raise ValueError(f"model.{name} must be a positive integer <=4096")
         if "local_files_only" in obj.model and type(obj.model["local_files_only"]) is not bool:
             raise ValueError("model.local_files_only must be boolean")
+        if obj.model.get("local_files_only", True) is not True:
+            raise ValueError(
+                "only prepared local models are supported; downloads are a separate operation"
+            )
         if "revision" in obj.model and not isinstance(obj.model["revision"], str):
             raise ValueError("model.revision must be a string")
         if obj.prompts_per_step * obj.group_size < obj.world_size:
@@ -149,18 +201,13 @@ class TrainConfig:
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
-    def compatibility_hash(self) -> str:
+    def compatibility_fields(self) -> dict:
         values = self.to_dict()
         # Runtime budgets and logging may change on resume. Computational semantics may not.
-        for name in (
-            "steps",
-            "max_minutes",
-            "timeout_seconds",
-            "logging",
-            "swanlab_project",
-            "swanlab_mode",
-            "checkpoint_every",
-            "ray_address",
-        ):
+        for name in CONTROL_FIELDS:
             values.pop(name)
+        return values
+
+    def compatibility_hash(self) -> str:
+        values = self.compatibility_fields()
         return hashlib.sha256(json.dumps(values, sort_keys=True).encode()).hexdigest()

@@ -1,80 +1,91 @@
-> 本页记录作业二之前控制台的使用方式；Attempt、trace、恢复预检与事件回放正在按[任务计划](roadmap.md)改进。目标以[作业二基线](requirements/assignment2-baseline.md)为准。
-
 # 本地实验控制台
 
-控制台提供四个实际视图：实验列表、创建配置、训练过程、结果与恢复。网页和终端调用同一个 CLI；Web 进程不加载模型、不初始化 Ray，也不自行执行梯度更新。
+Web 与 CLI 共用 Application 服务。页面读取持久记录，Controller、Ray Workers 和独立 Supervisor 在后台执行训练和清理；关闭页面不会发出停止命令。
 
-## 启动
-
-在安装项目及 Web 依赖后，用 Python 创建应用并将服务绑定到本地回环地址：
-
-```python
-from pathlib import Path
-import uvicorn
-from nano_verl.web import create_app
-
-uvicorn.run(create_app(Path("runs")), host="127.0.0.1", port=8000)
+```sh
+uv run --no-sync nano-verl serve --root runs --port 8765
 ```
 
-浏览器打开 `http://127.0.0.1:8000`。控制台面向受信任的本机单用户；配置中的模型、数据路径只能由该用户填写。不要把此服务当作多租户托管平台开放到公网。训练子进程独立于浏览器标签页，关闭页面不会自动取消训练。
+浏览器打开 `http://127.0.0.1:8765`。服务面向本机单用户，默认离线加载本地模型，不部署到公网。终端命令见[运行说明](controller.md)。
 
-## 使用流程
+## 四个视图
 
-1. **配置实验**：选择 Tiny 或本地 HF 模型、CPU 或 CUDA、进程数、采样和更新参数。先检查配置，再创建实验。
-2. **训练过程**：查看阶段、累计步数、平均奖励与损失曲线。页面每 2.5 秒刷新，指标同时提供表格。停止请求通过运行目录内的 `stop.request` 交给训练器，在安全边界处理。
-3. **结果与恢复**：对照样本的分组、奖励、优势、策略版本和 rank；查看完整检查点。恢复时填写累计目标总步数，例如从第 10 步继续到第 20 步，填写 20。
-4. **导出实验**：下载配置、指标、样本、事件和完整检查点清单的 ZIP 快照。权重、控制文件、锁、控制台子进程日志和符号链接不打包。活跃实验的快照可能不包含尚未完成的检查点；需要固定结果时先等待结束。
+1. 实验列表：状态、进度、阶段、创建时间；选择已有 Run。
+2. 配置实验：模型/设备/P/G/W、奖励、采样和预算；检查全部输入后启动。
+3. 训练过程：当前 Attempt、检查点来源、清理状态、事件丢失计数、指标曲线和表格。停止请求先确认“停止中”，终态等待保存及清理结果。
+4. 结果与恢复：选择检查点，预检，核对来源、已完成步、可恢复步和重做范围，然后显式确认。算法变更通过配置草稿创建新 Run。下方按 Attempt/Step/组/样本检索，先看完整组，再看选中样本的 Token/mask/old_logprob、两个 Rank、组统计和 W/M。Attempt 历史表保留旧尝试的来源检查点、结束原因和有效性。
 
-界面没有自动加载任何历史示例或模拟曲线；没有运行记录时显示空状态。
+原始配置放在折叠区，恢复后的目标总步数来自当前 Attempt；保存的初始配置不因恢复而覆盖。查询默认选择当前有效轨迹，指定历史 Attempt 可查看被重做的记录。显式未提交诊断开关依赖 #18 的统一查询实现。
 
-## 进程与数据契约
+## 字段与交互契约
 
-入口是 `create_app(root: Path) -> FastAPI`。运行记录保存在 `root/run_id/`，包括 `config.json`、`status.json`、`metrics.jsonl`、`samples.jsonl` 和 `checkpoints/step_*/manifest.json`。
+| 界面 | 持久字段或服务结果 |
+| --- | --- |
+| Run / Attempt / Step | run_id / attempt_id / step_num |
+| 采样来源 | sampling_version；status.source_checkpoint |
+| 组内比较 | reward / group_mean / group_std / advantage |
+| Token 详情 | token_ids / attention_mask / response_mask / old_logprob |
+| 物理去向 | rollout_rank / update_rank |
+| 归一化 | sample_valid_tokens / rank_valid_tokens / global_valid_tokens / world_size / loss_scale |
+| 记录有效性 | current / historical / uncommitted；record_status / missing_fields |
+| 恢复方案 | checkpoint_id / source_attempt_id / completed_step / recoverable_step / replay_from / errors |
+| 运行与连接 | state / cleanup_status，最近成功读取时间、记录更新时间与连接中断提示 |
+| 阶段事件 | stage / event / request_id / rank / process_id / local_seq / duration_s |
 
-创建操作先保存规范化配置和 `queued` 状态，然后通过 `subprocess.Popen` 的参数列表执行当前 Python 解释器：
+必需数值缺失时显示“未记录”，不填零。mask=0 的概率位置显示不适用。阶段耗时采用记录器在同一进程内测得的 duration_s。页面不计算跨进程单调时钟差，事件表按持久日志顺序排列。
 
-```text
-python -m nano_verl.cli train --config <config.json> --output <root> --run-id <run-id>
-python -m nano_verl.cli resume --run-dir <run-dir> --steps <target-total-steps>
+样本分页固定 snapshot_id，点击“刷新样本截点”才读取新记录。导出使用当前样本截点。事件表读取最新已记录事件，可按 `request_id` 查看同一请求在控制器和各 Rank 上的阶段链，也可从事件行定位同 Step 样本。训练运行时事件随轮询刷新。连接中断与“筛选下没有记录”分别提示。重连后页面重新读取已记录事件。事件缓冲上限、主控与 Worker 丢失计数、日志 warnings 和最近记录更新时间同时可见。所有样本、错误和标识用 textContent 渲染，不把模型输出当 HTML。
+
+## 设计样例与截图
+
+`tests/fixtures/console_design.json` 明确标为 design-fixture，不由生产页面加载。它对应作业二 §6 的 R1/A1/6/G2/S3（文件路径使用小写 r1）：组奖励 [1,1,0,0]，均值/总体标准差 0.5，S3 奖励 0、优势约 −1，采样 Rank 1、更新 Rank 0，样本/Rank/全局有效 Token 数 1/2/8，W/M=2/8。
+
+![设计样例 S3；合成记录，未执行训练](images/console-design-s3.png)
+
+![设计样例：C5 预检与确认；合成记录](images/console-design-recovery.png)
+
+浏览器契约脚本对 API 使用显式设计夹具，检验字段、失败预检禁用、缺失提示和手机宽度；不把这些截图当作真实训练或故障证据。
+
+```sh
+# 开启上述本机服务后，在单独终端准备浏览器测试依赖；不全局安装：
+npm install --prefix .local/browser --no-save playwright@1.62.1
+.local/browser/node_modules/.bin/playwright install chromium
+NODE_PATH="$PWD/.local/browser/node_modules" node scripts/check_console.cjs
 ```
 
-不使用 shell。启动操作由进程内锁串行化；同一控制台只允许一个训练子进程处于活动状态。训练器负责跨 CLI/Web 入口的运行根目录锁。子进程异常退出且未写入最终状态时，监督器按启动尝试标识持久化失败状态。控制台重启后使用保存的 PID 与进程启动标记识别已经退出的启动尝试。
+已有浏览器依赖可通过 PLAYWRIGHT_MODULE 和 CHROMIUM_PATH 指定。截图输出到 `.local/test-results/`。
 
-## HTTP 接口
+真实训练浏览器验收使用同一脚本启动一次 Tiny CPU Run，覆盖阶段事件、请求过滤、样本 Token、断连时训练继续、重连恢复和停止清理。脚本写出 Web 样本与截图，CLI 查询同一快照后由比较脚本核对。
 
-| 方法与路径 | 内容 |
-|---|---|
-| `GET /api/csrf` | 当前控制台会话令牌 |
-| `POST /api/validate` | `{ "config": {...} }`，调用 `TrainConfig.from_dict` 验证并返回规范化配置 |
-| `GET /api/runs` | 实验列表 |
-| `POST /api/runs` | `{ "config": {...} }`，启动并返回 `run_id`、`pid` |
-| `GET /api/runs/{id}` | 配置与状态 |
-| `GET /api/runs/{id}/metrics?limit=200` | 最近指标，最多 1,000 条 |
-| `GET /api/runs/{id}/samples?limit=50` | 最近样本，最多 200 条 |
-| `GET /api/runs/{id}/checkpoints` | 完整检查点清单 |
-| `POST /api/runs/{id}/stop` | 请求在安全边界停止 |
-| `POST /api/runs/{id}/resume` | `{ "steps": 20 }`，恢复到累计目标步数 |
-| `GET /api/runs/{id}/export` | 下载 ZIP 快照 |
+```sh
+NODE_PATH="$PWD/.local/browser/node_modules" \
+  NANO_CONSOLE_URL=http://127.0.0.1:8765 \
+  node scripts/check_trace_live.cjs
 
-所有修改请求必须携带 `X-Nano-Verl-Token`；浏览器 Origin 如存在必须与请求地址完全相同，跨站请求被拒绝。未启用跨域资源共享。Host 只接受回环名称。网页 CSP 不允许内联脚本、外部脚本或被其他网页嵌入。
+uv run --no-sync nano-verl trace --run-dir runs/<run_id> \
+  --attempt <attempt_id> --step <step> --group <group> --sample <sample> \
+  --snapshot <snapshot_id> --json > .local/test-results/cli-sample-page.json
 
-Web 入口强制使用本地模型文件、离线 SwanLab 记录，并拒绝远程 Ray 地址；需要远程执行或在线记录时，由本机用户使用 CLI 显式配置。
+python3 scripts/compare_trace_json.py \
+  --web .local/test-results/web-sample.json \
+  --cli .local/test-results/cli-sample-page.json \
+  --output .local/test-results/trace-cli.json
+```
 
-运行 ID 只允许小写字母、数字和连字符，运行路径必须是配置根目录的直接子目录。列表和归档跳过符号链接。网页渲染样本和错误时使用 `textContent`，样本中的 HTML 不会执行。
+真实浏览器截图：
 
-## Web 入口的资源上限
+![真实训练样本的 Token、掩码和同组比较](images/console-trace-live.png)
 
-资源上限是请求边界，不代表硬件一定足以执行该配置；模型加载和实际设备检查由训练器负责。
+![真实训练阶段事件、请求过滤和事件缺口计数](images/console-trace-events.png)
 
-| 参数 | 上限或范围 |
-|---|---|
-| 计算进程 | 1–8 |
-| 累计训练步数 | 1–1,000 |
-| 每步问题数 | 1–64 |
-| 每个问题的回答数 | 2–32 |
-| 单条回答生成 token | 1–1,024 |
-| 每步 token 预算（问题数 × 回答数 × 生成长度） | ≤ 262,144 |
-| 时间上限 | 0.1–240 分钟 |
-| 通信超时 | 5–3,600 秒 |
+![浏览器断连时训练继续，页面保留最近读取和记录更新时间](images/console-trace-offline.png)
 
-`tests/test_web.py` 提供浏览器边界、路径与符号链接、记录读取、停止恢复、参数化子进程与归档测试；测试替换训练子进程，不会实际启动训练。
+[机器可读证据](evidence/trace-live-2026-12-06.json)记录 Run/Attempt、快照、请求和样本，不提交运行目录、权重或检查点。
+
+## API 与边界
+
+`GET /api/csrf` 返回当前会话令牌。所有修改请求携带 X-Nano-Verl-Token，Origin 必须与当前地址一致；Host 仅接受回环名称。配置请求限制 64 KiB，训练输入和硬件由共享服务全量检查。
+
+只读接口包括 `/api/runs`、`/api/runs/{id}` 以及 samples/metrics/events/attempts/checkpoints/export。修改接口包括 validate、创建 Run、stop、preflight、resume、derive。恢复的确认令牌绑定预检方案，服务在命令锁内重新检查。
+
+Run 路径必须是指定根目录的直接子目录，符号链接和路径穿越被拒绝。旧 schema 只读导出，不恢复旧权重。固定截点导出和派生的完整离线验收仍由 #21 完成。

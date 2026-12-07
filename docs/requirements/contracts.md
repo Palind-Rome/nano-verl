@@ -1,6 +1,6 @@
 # 实现交接契约
 
-本文件把作业二 §2–6 转为四人可共同使用的实现契约。以下是待实现目标，不能据此宣称当前 CLI/API 已具备功能。
+本文件把作业二 §2–6 转为四人可共同使用的实现契约。协议、存储、监督组件及主控接入按下述契约实现；详细交互验收仍需查看任务及实际测试证据。
 实现可调整类名和内部目录；外部字段/语义变化必须同步消费者、测试和 Issue，完成自查和验证；其他成员可提供审查建议。
 
 ## 分阶段接入
@@ -14,9 +14,11 @@
 
 `RequestToken = {run_id, attempt_id, step_num, policy_version, request_id}`。
 step_num 从 1 开始，采样 policy_version=step_num−1；request_id 在一次逻辑调用内唯一，重发保留同值。
-`UpdateAck = {token, rank, candidate_version, success, error}`，候选版本等于 step_num。
+`UpdateAck = {token, rank, candidate_version, success, error}`，成功回执的候选版本等于 step_num；失败时无法确定本地状态可为 null。
 期望 Rank 集为 0…W−1。相同 ACK 不多计，冲突 ACK 失败；未知 Rank、旧 Attempt、错 Step/版本隔离。
 同令牌的副作用更新不重复执行；超时/无法确认完成时终止 Attempt，不能通过重试求成功。
+
+独立协议已由 [#8 实现说明](../protocol.md) 定义 RequestToken、UpdateAck、WorkerUpdateGuard 与 StepCommit；主控/Worker 调用链由 [运行说明](../controller.md) 接入；纯协议测试与真实生命周期测试分别保留。
 
 ## 样本记录 schema 2
 
@@ -41,8 +43,10 @@ step_num 从 1 开始，采样 policy_version=step_num−1；request_id 在一�
 RecordStore 接受不可变样本/指标、Step 提交事件、Attempt 来源和回滚事件。
 持久提交前的记录不进入默认有效索引；索引是缓存，可从日志重建。恢复后保留 A0/6，当前查询选 A1/6，并沿 source_checkpoint 继承 A0 的 1…5。
 只读 query 接受 run_id、attempt（current 或指定 ID）、step_num、group_id、sample_id、cursor、limit。
-返回 `{schema_version, snapshot_id, records, next_cursor, validity, missing_reason}`；分页固定 snapshot_id。
+返回 `{schema_version, snapshot_id, records, next_cursor, validity, missing_reason}`；分页固定 snapshot_id。显式历史查询可用 include_uncommitted 检查失败采集，逐条标记 uncommitted；默认当前轨迹不包含这些记录。详见[查询说明](../query.md)。
 导出绑定同一 snapshot_id，同时保留历史及其有效性。检查点权重不进默认归档。
+
+独立 RecordStore 的 schema 2 日志、SQLite 可重建索引、查询选择器和快照规则见 [#9 实现说明](../record-store.md)。主控接入同一记录层；全组 ACK、真实检查点校验及资源清理确认分别由协议、检查点存储和监督组件提供。
 
 阶段事件包含 `{run_id, attempt_id, step_num, request_id, rank, process_id, local_seq, monotonic_ns, event, stage}`。
 event 为 stage_enter/stage_exit/fail；因果链接关联请求与响应，不直接比较不同进程单调时间的绝对值。

@@ -1,0 +1,32 @@
+import json,platform,subprocess,time
+from pathlib import Path
+import torch
+from nano_verl.application import Application
+from nano_verl.checkpoint_store import CheckpointStore
+from nano_verl.record_store import RecordStore
+root=Path('.local/gpu-runs').resolve()
+app=Application(root)
+run='cuda-'+str(time.time_ns())
+cfg={'model':{'kind':'tiny','hidden_size':32},'world_size':1,'device':'cuda','steps':10,'prompts_per_step':4,'group_size':8,'max_new_tokens':1,'checkpoint_every':5,'reward_rule':'numeric_format'}
+start=time.time()
+result=app.start(cfg,run_id=run)
+print('START',result,flush=True)
+status=app.wait(run,300)
+print('END',status['state'],status.get('error'),flush=True)
+assert status['state']=='completed' and status['cleanup_status']=='succeeded',status
+first_attempt=status['attempt_id']
+plan=app.preflight_resume(run,steps=12)
+assert plan['valid'],plan
+app.resume(run,steps=12,confirmed=True,confirmation_token=plan['confirmation_token'])
+status=app.wait(run,300)
+assert status['state']=='completed' and status['step']==12,status
+records=RecordStore(root/run)
+metrics=records.query('metrics')['records']
+assert any(m['grad_norm']>0 for m in metrics),'no nonzero gradient observed'
+assert len(metrics)==12
+manifest=CheckpointStore(root/run).latest()
+rng=torch.load(Path(manifest['directory'])/'rank_0000/rng.pt',map_location='cpu',weights_only=True)
+assert len(rng['cuda'])==1
+report={'evidence_kind':'single-gpu-smoke','commit':subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(),'python':platform.python_version(),'torch':torch.__version__,'gpu':torch.cuda.get_device_name(0),'gpu_count':1,'started_at':start,'finished_at':time.time(),'run_id':run,'first_attempt':first_attempt,'resumed_attempt':status['attempt_id'],'completed_step':status['step'],'cleanup_status':status['cleanup_status'],'nonzero_gradient_steps':sum(m['grad_norm']>0 for m in metrics),'metrics':metrics,'limitation':'one GPU Tiny GRU; not AC03 two-GPU/NCCL validation'}
+Path('.local/test-results/local-gpu-smoke.json').write_text(json.dumps(report,indent=2))
+print('PASSED',json.dumps({k:v for k,v in report.items() if k!='metrics'}),flush=True)

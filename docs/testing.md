@@ -14,8 +14,8 @@
 
 默认 HF_HUB_OFFLINE/TRANSFORMERS_OFFLINE，CUDA_VISIBLE_DEVICES 为空。数值测试只有固定张量计算，不下载模型。
 tests/test_algorithms.py 和 test_data.py 旧有 integration 标记较宽，因此 make test 显式执行它们；没有把真实模型与 Ray 训练放进提交 hook。
-现有 tests/test_web.py 使用进程替身，tests/test_storage.py 使用模拟 Rank 文件。它们支持对应局部逻辑结论；新任务要求真实文件、进程和 HTTP 验证，不把替身通过当作系统验收。
-旧 `test_roll_back_metrics_to_committed_step` 断言删除回滚记录，与作业二冲突，待 #9 提供新组件并在 #15 切换时替换；当前通过不代表 FR17 完成。
+`tests/test_web.py` 使用真实 HTTP 和记录文件；标记 integration 的用例还启动真实训练，验证停止、预检、确认与重新连接。`tests/test_lifecycle.py` 验证新 Attempt 恢复谱系及独立清理；`tests/test_distributed.py` 验证固定非零优势批次的更新和真实状态重放。旧删除历史测试已被保留旧 Attempt 的断言替换。
+`tests/test_storage.py` 验证固定快照导出与旧数据只读归档。
 
 ## PR 选择检查
 
