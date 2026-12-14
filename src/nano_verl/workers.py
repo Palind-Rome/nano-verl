@@ -148,6 +148,11 @@ class TrainingWorker:
             "rank": self.rank,
             "pid": os.getpid(),
             "device": self.device,
+            "backend": dist.get_backend(),
+            "ddp": isinstance(self.model, DistributedDataParallel),
+            "gpu_uuid": str(torch.cuda.get_device_properties(0).uuid)
+            if self.device == "cuda"
+            else None,
             "host": socket.gethostname(),
             **self.identity(),
         }
