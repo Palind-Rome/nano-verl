@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "evidence_kind": "gpu",
+  "status": "passed",
+  "criteria": [
+    "AC03",
+    "AC04"
+  ],
+  "result": "10 commits. Elementwise atol=1e-5, rtol=1e-4. [{\"seed\": 17, \"tokens\": [5, 9], \"maximum_absolute_error\": {\"loss\": 7.450580596923828e-09, \"grad\": 1.862645149230957e-08, \"param\": 1.4901161193847656e-08, \"adam\": 1.862645149230957e-09}, \"passed\": true}, {\"seed\": 17, \"tokens\": [0, 9], \"maximum_absolute_error\": {\"loss\": 0.0, \"grad\": 2.9802322387695312e-08, \"param\": 1.4901161193847656e-08, \"adam\": 3.026798367500305e-09}, \"passed\": true}, {\"seed\": 42, \"tokens\": [5, 9], \"maximum_absolute_error\": {\"loss\": 7.450580596923828e-09, \"grad\": 1.955777406692505e-08, \"param\": 7.450580596923828e-09, \"adam\": 1.979060471057892e-09}, \"passed\": true}, {\"seed\": 42, \"tokens\": [0, 9], \"maximum_absolute_error\": {\"loss\": 0.0, \"grad\": 3.725290298461914e-08, \"param\": 1.4901161193847656e-08, \"adam\": 3.725290298461914e-09}, \"passed\": true}]",
+  "execution": {
+    "commit": "c2f0a1ef819a7e3018dbb19e78893d29dfd3fc71",
+    "uv_lock_sha256": "eb05e65e7e17945f1b46142b5ec433ec0cad2b059153d56154a3d151db79de75",
+    "environment": {
+      "os": "Linux-5.15.0-118-generic-x86_64-with-glibc2.35",
+      "python": "3.12.3",
+      "dependencies": "ray==2.59.0, torch==2.8.0+cu128, fastapi==0.168.0, uvicorn==0.56.0, httpx==0.28.1; CUDA 12.8, NCCL (2, 27, 3)",
+      "hardware": "Intel(R) Xeon(R) Platinum 8255C CPU @ 2.50GHz; 96 logical CPUs; local filesystem; NVIDIA GeForce RTX 2080 Ti, NVIDIA GeForce RTX 2080 Ti",
+      "model": "Tiny GRU 6854efbaf39eec0efb2a7502b9932727d2becc152fab2a87c7637992d63f03aa",
+      "data": "Arithmetic ea41d8f56d35d5b9c663927608847c271dc884f118a7429784e8e5b0c8fab4ac"
+    },
+    "command": "python -m scripts.acceptance.dual --device cuda --output .local/observed-1797234970193296228",
+    "exit_code": 0,
+    "started_at": "2026-12-14T07:56:13.216013+00:00",
+    "finished_at": "2026-12-14T07:56:59.221259+00:00",
+    "seed": 42,
+    "run_id": "dual-cuda",
+    "attempt_id": "a-4e616048b8444612a838",
+    "limitations": "Tiny FP32 only. Fixed batch uses hidden size 8 and seeds 17,42. Single node NCCL. GPU runtime used image Torch 2.8.0+cu128, not the locked Torch build. An external Linux pidfd binding provided missing CPython APIs. Interpreter path redacted."
+  }
+}
