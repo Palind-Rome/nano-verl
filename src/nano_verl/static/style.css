@@ -638,3 +638,34 @@ textarea {
     grid-template-columns: 230px 1fr;
   }
 }
+
+.fault-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 0 20px;
+  border: 1px solid #edc8bb;
+  border-left: 5px solid #be4825;
+  border-radius: 12px;
+  padding: 20px 24px;
+  background: linear-gradient(105deg, #fff5ed, white 82%);
+}
+.fault-card > div { min-width: 0; overflow-wrap: anywhere; }
+.fault-card h3 { color: #963516; font-size: 19px; margin: 0; }
+.fault-card p { margin: 6px 0 2px; }
+.fault-card span, .fault-card summary { color: #47566b; font-size: 14px; }
+.fault-card summary { margin-top: 8px; cursor: pointer; width: fit-content; }
+.fault-card pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 270px; overflow: auto; }
+.fault-card button { flex-shrink: 0; background: var(--navy); color: white; }
+.event-fail td { background: #fff2eb; color: #8c351b; }
+.event-fail.rejected td { background: #ffe1d0; font-weight: 700; }
+.event-fail:focus { outline: 2px solid #ac3b14; outline-offset: -2px; }
+@media (max-width: 720px) {
+  .fault-card { flex-direction: column; align-items: stretch; padding: 16px; }
+}
+#events-body tr[hidden] { display: none; }
+#events-body .request-code { max-width: 18ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: text; }
+#events-body .request-code:focus { white-space: normal; overflow-wrap: anywhere; }
+.event-panel .error-filter { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+#errors-only { width: 16px; height: 16px; accent-color: var(--navy); }
