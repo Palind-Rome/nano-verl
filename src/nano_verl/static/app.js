@@ -197,6 +197,10 @@ function selectRun(id, destination = "running") {
   selected = id;
   localStorage.setItem("nano-verl-run", id);
   runData = null;
+  $("#errors-only").checked = false;
+  $("#no-errors").hidden = true;
+  $("#diagnosis").hidden = true;
+  $("#diagnosis").replaceChildren();
   resetTrace();
   lastMetrics = [];
   samplePage = null;
@@ -381,6 +385,7 @@ async function detail() {
       ),
   );
   if (view === "running") drawCharts();
+  renderDiagnosis(attempts.records, sid);
   const previous = $("#attempt-choice").value;
   $("#attempt-choice").replaceChildren(
     new Option("当前有效轨迹", "current"),
@@ -437,13 +442,83 @@ async function detail() {
       data.config.steps,
     );
   }
-  eventGap();
+  if (!eventSnapshot) eventGap();
   if (view === "results") {
     if (!traceSnapshot) await loadTrace();
     else if (
       ["queued", "running", "stopping", "finishing"].includes(status.state)
     )
       await loadEvents(false);
+  }
+}
+function renderDiagnosis(records, snapshot) {
+  const panel = $("#diagnosis");
+  if (panel.dataset.snapshot === snapshot && panel.childElementCount) return;
+  panel.dataset.snapshot = snapshot;
+  panel.replaceChildren();
+  const failures = records.filter((a) => a.state === "failed").reverse();
+  panel.hidden = !failures.length;
+  for (const attempt of failures) {
+    const event = attempt.failure_event;
+    const detail = event?.details || {};
+    const ack = detail.ack;
+    const rank = ack?.rank ?? detail.rank;
+    const card = el("article", undefined, "fault-card");
+    const body = el("div");
+    const title = el("h3", [
+      attempt.validity === "current" ? "训练失败" : "历史故障",
+      event && "第 " + event.step_num + " 步",
+      ack ? "更新回执被拒绝" : detail.stage,
+      rank != null && "Rank " + rank,
+    ].filter(Boolean).join("　·　"));
+    body.append(title, el("p", detail.reason === "unexpected attempt_id"
+      ? "回执中的训练尝试编号与本次请求不符，主控拒绝提交这次更新。"
+      : detail.reason || attempt.reason || "没有记录结束原因。"));
+    const source = records.find((a) => a.source_checkpoint?.attempt_id === attempt.attempt_id);
+    if (source) {
+      const step = source.source_checkpoint.step_num;
+      body.append(el("span", "后续训练从第 " + step + " 步的检查点恢复，从第 " + (step + 1) + " 步重新计算。"));
+    }
+    const raw = el("details");
+    raw.append(el("summary", "原始记录"), el("pre", JSON.stringify({
+      attempt_id: attempt.attempt_id, reason: attempt.reason, event
+    }, null, 2)));
+    body.append(raw);
+    card.append(body);
+    if (event) {
+      const jump = el("button", "定位故障");
+      jump.addEventListener("click", async () => {
+        $("#errors-only").checked = true;
+        resetTrace();
+        $("#attempt-choice").value = attempt.attempt_id;
+        $("#include-uncommitted").disabled = false;
+        $("#include-uncommitted").checked = true;
+        $("#trace-step").value = event.step_num;
+        traceSnapshot = snapshot;
+        const pending = loadTrace();
+        const sequence = traceSequence;
+        try {
+          await pending;
+          if (sequence !== traceSequence || view !== "results") return;
+          const target = $(".event-panel");
+          const hit = [...$("#events-body").rows].find((line) =>
+            line.cells[1].textContent === event.event &&
+            line.cells[4].textContent === (ack?.token?.request_id || detail.request_id || "—"));
+          if (hit) {
+            hit.tabIndex = -1;
+            hit.focus({ preventScroll: true });
+            hit.scrollIntoView({ block: "center" });
+          } else {
+            target.scrollIntoView({ block: "start" });
+            message("已筛选故障步骤，请展开原始记录查看故障详情。");
+          }
+        } catch (error) {
+          if (sequence === traceSequence) message(error.message, true);
+        }
+      });
+      card.append(jump);
+    } else body.append(el("p", "缺少可定位的阶段事件，请查看原始记录。"));
+    panel.append(card);
   }
 }
 function filters(includeRequest = false) {
@@ -631,6 +706,8 @@ async function loadEvents(next = false) {
   const query = { attempt: f.attempt, limit: 50 };
   if (f.step_num) query.step_num = f.step_num;
   if (f.request_id) query.request_id = f.request_id;
+  if (traceSnapshot && !next && f.attempt !== "current" && f.attempt !== "all" && $("#include-uncommitted").checked)
+    query.snapshot_id = traceSnapshot;
   if (next && eventCursor) {
     query.cursor = eventCursor;
     query.snapshot_id = eventSnapshot;
@@ -645,27 +722,48 @@ async function loadEvents(next = false) {
   eventCursor = page.next_cursor;
   for (const item of page.records) {
     const d = item.details || {};
+    const ack = d.ack;
+    const rejected = item.event === "ack_rejected";
     const locate = el("button", "查看样本", "secondary");
     locate.disabled = item.step_num === null || item.step_num === undefined;
     locate.addEventListener("click", () => {
+      $("#errors-only").checked = false;
       $("#trace-step").value = item.step_num;
       resetTraceData();
-      loadTrace().catch((error) => message(error.message, true));
+      const pending = loadTrace();
+      const sequence = traceSequence;
+      pending.then(() => {
+        if (sequence === traceSequence) $("#trace-form").scrollIntoView({ block: "start" });
+      }).catch((error) => message(error.message, true));
     });
+    const phase = { rollout: "生成回答", reward_and_advantage: "奖励与优势", update: "更新模型",
+      step_prepared: "保存样本", step_committed: "提交更新", checkpoint: "保存检查点" };
+    const stage = d.stage || item.event || item.kind;
     const line = row([
-      `${item.step_num ?? "—"} / ${d.stage || item.event}`,
-      item.event,
-      `${d.rank ?? "主控"} / ${d.process_id ?? "—"}`,
+      `${item.step_num ?? "—"} / ${rejected ? "更新回执被拒绝" : phase[stage] || stage || "—"}`,
+      item.event || item.kind,
+      `${ack?.rank ?? d.rank ?? "主控"} / ${d.process_id ?? "—"}`,
       d.local_seq,
-      d.request_id || "—",
+      ack?.token?.request_id || d.request_id || "—",
       d.duration_s === undefined ? "—" : pretty(d.duration_s),
       locate,
     ]);
-    if (item.event === "fail") line.className = "event-fail";
+    if (item.event === "fail" || rejected) line.className = "event-fail";
+    if (rejected) line.classList.add("rejected");
+    if (d.request_id || ack?.token?.request_id) {
+      line.cells[4].className = "request-code";
+      line.cells[4].title = line.cells[4].textContent;
+      line.cells[4].tabIndex = 0;
+    }
+    line.hidden = $("#errors-only").checked && !line.classList.contains("event-fail");
     $("#events-body").append(line);
   }
   $("#events-next").disabled = !eventCursor;
   eventGap(page);
+  updateEventVisibility();
+}
+function updateEventVisibility() {
+  $("#no-errors").hidden = !$("#errors-only").checked || !!$("#events-body .event-fail");
 }
 function invalidateRecovery() {
   recoveryRevision += 1;
@@ -896,6 +994,11 @@ $("#trace-reset").addEventListener("click", () => {
 $("#trace-next").addEventListener("click", () =>
   loadTrace(true).catch((e) => message(e.message, true)),
 );
+$("#errors-only").addEventListener("change", (event) => {
+  for (const line of $("#events-body").rows)
+    line.hidden = event.target.checked && !line.classList.contains("event-fail");
+  updateEventVisibility();
+});
 $("#refresh-events").addEventListener("click", () =>
   loadEvents(false).catch((e) => message(e.message, true)),
 );

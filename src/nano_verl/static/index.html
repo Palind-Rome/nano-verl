@@ -378,6 +378,7 @@
           >
         </div>
         <p id="result-context" class="identity"></p>
+        <section id="diagnosis" aria-label="故障定位" hidden></section>
         <div class="result-grid">
           <article class="panel">
             <h3>检查点与确认恢复</h3>
@@ -597,6 +598,7 @@
               <h3>阶段与因果事件</h3>
               <p id="event-gap" class="help"></p>
             </div>
+            <label class="error-filter"><input type="checkbox" id="errors-only" /> 只看已加载的异常</label>
             <button id="refresh-events" class="secondary">刷新事件</button>
           </div>
           <p class="help">
@@ -619,6 +621,7 @@
               <tbody id="events-body"></tbody>
             </table>
           </div>
+          <p id="no-errors" hidden>已加载的事件中没有异常。可取消筛选或继续加载。</p>
           <button id="events-next" class="secondary" disabled>更多事件</button>
         </section>
       </section>

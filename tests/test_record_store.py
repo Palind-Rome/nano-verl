@@ -530,3 +530,27 @@ def test_checkpoint_cannot_predate_the_attempt_that_produced_it(store):
         store.begin_attempt("A2", source_checkpoint=CheckpointRef("impossible-C4", "A1", 4))
     store.begin_attempt("A2", source_checkpoint=CheckpointRef("original-C4", "A0", 4))
     assert len(store.query()["records"]) == 8
+
+
+def test_failure_target_is_scoped_to_attempt_and_snapshot(store):
+    store.begin_attempt("first")
+    complete(store, "first", 1)
+    store.append_event("first", "ack_rejected", step_num=2, details={"reason": "bad id"})
+    store.append_event("first", "fail", step_num=2, details={"stage": "update", "request_id": "r"})
+    before = store.append_event("first", "fail", step_num=1, details={"stage": "update"})
+    store.finish_attempt("first", "failed", reason="bad id")
+    assert "failure_event" not in store.query("attempts", snapshot_id=before)["records"][0]
+    store.begin_attempt("second", source_checkpoint=CheckpointRef("C1", "first", 1))
+    store.finish_attempt("second", "failed", reason="no evidence")
+    first, second = store.query("attempts", attempt="all")["records"]
+    assert first["failure_event"]["step_num"] == 2
+    assert first["failure_event"]["event"] == "ack_rejected"
+    assert second["failure_event"] is None
+
+
+def test_stage_failure_without_rejection(store):
+    store.begin_attempt("A0")
+    store.append_event("A0", "fail", step_num=1, details={"stage": "rollout", "duration_s": 1})
+    store.finish_attempt("A0", "failed", reason="timeout")
+    fault = store.query("attempts")["records"][0]["failure_event"]
+    assert fault["details"]["stage"] == "rollout"

@@ -115,3 +115,7 @@
 ## #54 自动化验收实测
 
 [结果与原始观察](../evidence/interface-acceptance/README.md)对应源码 b802957：100×1000 合成记录的真实 HTTP/Chromium 各类查询 P95 均低于 2 秒；真实浏览器离线后 Step 严格增加，重连后当前/历史样本与 CLI 一致；3 种子的详细追踪开关保持样本和模型/优化器/RNG 精确一致。追踪增加的小模型 CPU 成本如实记录，不外推为 GPU 性能。真人研究证据保持 pending（本轮暂缓），不计为用户实测通过。
+
+### 答辩修订 #62
+AC06/09/17：结果与恢复 → 定位故障 → 查看样本。tests/test_record_store.py 核对快照与尝试边界。对含 cpu-baseline 和 gsm42 的课程回放运行 node scripts/check_fault_view.cjs URL 输出目录（需 Playwright 及 CHROMIUM_PATH），验证历史第七步与正常实验隔离。
+存储性能：python -m scripts.acceptance.storage_io 新文件.json。在目标磁盘创建临时数据，记录各 3 轮、300 步的写入、索引读取与本机 HTTP 查询。合成负载不含模型计算、事件追加和检查点。

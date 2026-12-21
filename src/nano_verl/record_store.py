@@ -739,6 +739,29 @@ class RecordStore:
                 "warnings": self._state(connection)["warnings"],
             }
 
+    @staticmethod
+    def _failure_event(connection, attempt):
+        # The controller's final summary can name the *last committed* step.
+        # Only link to actual request/stage evidence from this closed interval.
+        events = connection.execute(
+            "SELECT data FROM events WHERE seq BETWEEN ? AND ? AND attempt=? "
+            "AND step IS NOT NULL ORDER BY seq DESC",
+            (attempt["created_seq"], attempt["closed_seq"], attempt["id"]),
+        )
+        stage_failure = None
+        for item in events:
+            event = decode(item["data"])
+            details = event.get("details") or {}
+            if event.get("event") == "ack_rejected":
+                return event
+            if event.get("event") == "fail" and (
+                details.get("request_id") or "duration_s" in details
+            ):
+                stage_failure = event
+                if details.get("stage") != "update":
+                    break
+        return stage_failure
+
     def _query_rows(
         self,
         c,
@@ -771,6 +794,9 @@ class RecordStore:
                 }
                 for r in fetched
             ]
+            for row, attempt_row in zip(rows, fetched, strict=True):
+                if row["state"] == "failed":
+                    row["failure_event"] = self._failure_event(c, attempt_row)
             return rows, [r["created_seq"] for r in fetched]
         if kind == "events":
             sql, args = "SELECT * FROM events WHERE seq<=? AND seq>?", [seq, last]

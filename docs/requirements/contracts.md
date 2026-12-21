@@ -80,3 +80,6 @@ HTTP 恢复分预检与确认。控制台读取 `GET /api/command-state` 的 `{b
 ## 可选详细阶段追踪
 
 `detailed_tracing` 为布尔运行控制，默认 true；关闭仅省略可选 stage_enter/stage_exit/fail 诊断事件，状态明确保留开关值。必需样本、指标、版本提交、Supervisor 故障和恢复谱系继续持久化。预算耗尽计入 dropped_events，主动关闭不伪装为记录丢失。运行成本测量与真实用户研究见[界面验收](../interface-acceptance.md)。
+
+### 失败事件定位（#62）
+仅截点内已结束且失败的尝试返回 failure_event。查询限制在该尝试开始至结束之间，优先使用 ack_rejected，其次是带请求号或阶段耗时的 fail。只有收尾状态或注入计划时返回 null，不推断失败步。界面以该快照和尝试查询未提交样本与事件，不修改有效轨迹。
