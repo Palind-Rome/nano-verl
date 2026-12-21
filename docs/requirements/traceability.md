@@ -11,8 +11,8 @@
 | --- | --- | --- | --- |
 | AC01（Must） | 非法字段拒绝并指出原因 | [#15](https://github.com/Palind-Rome/nano-verl/issues/15)、[#20](https://github.com/Palind-Rome/nano-verl/issues/20)、[#22](https://github.com/Palind-Rome/nano-verl/issues/22) | 已通过配置入口复验。 [#20](https://github.com/Palind-Rome/nano-verl/pull/48) |
 | AC02（Must） | 全量JSONL非法行/空Prompt校验 | [#15](https://github.com/Palind-Rome/nano-verl/issues/15)、[#20](https://github.com/Palind-Rome/nano-verl/issues/20)、[#22](https://github.com/Palind-Rome/nano-verl/issues/22) | 已通过全量 JSONL 和错误行定位复验。 [#20](https://github.com/Palind-Rome/nano-verl/pull/48) |
-| AC03（Must） | 真实双GPU至少10步与DDP事件 | [#15](https://github.com/Palind-Rome/nano-verl/issues/15)、[#16](https://github.com/Palind-Rome/nano-verl/issues/16) | 未验证，待双 GPU/NCCL 实测。 [#16](https://github.com/Palind-Rome/nano-verl/issues/16) |
-| AC04（Must） | 固定批次loss/梯度/参数逐元素容差 | [#11](https://github.com/Palind-Rome/nano-verl/issues/11)、[#16](https://github.com/Palind-Rome/nano-verl/issues/16) | 部分验证，已有 CPU 对照，GPU 逐元素容差待实测。 [测试说明](../testing.md#作业二验收) · [#16](https://github.com/Palind-Rome/nano-verl/issues/16) |
+| AC03（Must） | 真实双GPU至少10步与DDP事件 | [#15](https://github.com/Palind-Rome/nano-verl/issues/15)、[#16](https://github.com/Palind-Rome/nano-verl/issues/16) | [双 GPU/NCCL 10 步已通过](../evidence/dual-gpu/README.md)。 [#16](https://github.com/Palind-Rome/nano-verl/issues/16) |
+| AC04（Must） | 固定批次loss/梯度/参数逐元素容差 | [#11](https://github.com/Palind-Rome/nano-verl/issues/11)、[#16](https://github.com/Palind-Rome/nano-verl/issues/16) | [CPU 和真实 GPU 四组逐元素对照均通过](../evidence/dual-gpu/README.md)。 [测试说明](../testing.md#作业二验收) · [#16](https://github.com/Palind-Rome/nano-verl/issues/16) |
 | AC05（Must） | Worker退出与清理时限 | [#10](https://github.com/Palind-Rome/nano-verl/issues/10)、[#23](https://github.com/Palind-Rome/nano-verl/issues/23) | 已完成 [#23 CPU 复验](../testing.md#运行时故障与停止验收) |
 | AC06（Must） | 完整组与样本解释 | [#18](https://github.com/Palind-Rome/nano-verl/issues/18)、[#19](https://github.com/Palind-Rome/nano-verl/issues/19)、[#25](https://github.com/Palind-Rome/nano-verl/issues/25) | 技术字段已验证；真人解释任务本轮暂缓、未实测 |
 | AC07（Must） | Stop 2秒确认、安全保存清理 | [#15](https://github.com/Palind-Rome/nano-verl/issues/15)、[#20](https://github.com/Palind-Rome/nano-verl/issues/20)、[#23](https://github.com/Palind-Rome/nano-verl/issues/23) | 已完成 [#23 CPU 复验](../testing.md#运行时故障与停止验收) |
@@ -115,3 +115,7 @@
 ## #54 自动化验收实测
 
 [结果与原始观察](../evidence/interface-acceptance/README.md)对应源码 b802957：100×1000 合成记录的真实 HTTP/Chromium 各类查询 P95 均低于 2 秒；真实浏览器离线后 Step 严格增加，重连后当前/历史样本与 CLI 一致；3 种子的详细追踪开关保持样本和模型/优化器/RNG 精确一致。追踪增加的小模型 CPU 成本如实记录，不外推为 GPU 性能。真人研究证据保持 pending（本轮暂缓），不计为用户实测通过。
+
+### 答辩修订 #62
+AC06/09/17：结果与恢复 → 定位故障 → 查看样本。tests/test_record_store.py 核对快照与尝试边界。对含 cpu-baseline 和 gsm42 的课程回放运行 node scripts/check_fault_view.cjs URL 输出目录（需 Playwright 及 CHROMIUM_PATH），验证历史第七步与正常实验隔离。
+存储性能：python -m scripts.acceptance.storage_io 新文件.json。在目标磁盘创建临时数据，记录各 3 轮、300 步的写入、索引读取与本机 HTTP 查询。合成负载不含模型计算、事件追加和检查点。

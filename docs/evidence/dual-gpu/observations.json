@@ -1,0 +1,778 @@
+{
+  "config": {
+    "model": {
+      "kind": "tiny",
+      "hidden_size": 32
+    },
+    "world_size": 2,
+    "device": "cuda",
+    "steps": 10,
+    "prompts_per_step": 4,
+    "group_size": 8,
+    "max_new_tokens": 1,
+    "checkpoint_every": 5,
+    "reward_rule": "numeric_format",
+    "seed": 42
+  },
+  "workers": [
+    {
+      "attempt_id": "a-4e616048b8444612a838",
+      "backend": "nccl",
+      "code_hash": "6d14834aaa1d3ce40929fe67783e1e24f1333667953e105710b6b710ed9a0fd1",
+      "config_hash": "42d032a6e9c8979aaf1a6623d9fceb3774b34c69180d7903387c479288a9e386",
+      "ddp": true,
+      "device": "cuda",
+      "model_hash": "6854efbaf39eec0efb2a7502b9932727d2becc152fab2a87c7637992d63f03aa",
+      "rank": 0,
+      "run_id": "dual-cuda",
+      "tokenizer_hash": "15ae56161606c0326f64934da479888465a260dff2530c635955a957b62433ec"
+    },
+    {
+      "attempt_id": "a-4e616048b8444612a838",
+      "backend": "nccl",
+      "code_hash": "6d14834aaa1d3ce40929fe67783e1e24f1333667953e105710b6b710ed9a0fd1",
+      "config_hash": "42d032a6e9c8979aaf1a6623d9fceb3774b34c69180d7903387c479288a9e386",
+      "ddp": true,
+      "device": "cuda",
+      "model_hash": "6854efbaf39eec0efb2a7502b9932727d2becc152fab2a87c7637992d63f03aa",
+      "rank": 1,
+      "run_id": "dual-cuda",
+      "tokenizer_hash": "15ae56161606c0326f64934da479888465a260dff2530c635955a957b62433ec"
+    }
+  ],
+  "metrics": [
+    {
+      "attempt_id": "a-4e616048b8444612a838",
+      "grad_norm": 0.23679842054843903,
+      "loss": 0.0,
+      "rank_tokens": [
+        16,
+        16
+      ],
+      "reward_mean": 0.03125,
+      "rollout_seconds": 0.29239286482334137,
+      "run_id": "dual-cuda",
+      "schema_version": 2,
+      "step": 1,
+      "step_num": 1,
+      "step_seconds": 0.5941611006855965,
+      "tokens": 32,
+      "tokens_per_second": 53.85744701744279,
+      "update_seconds": 0.2823178507387638,
+      "worker_dropped_events": [
+        0,
+        0
+      ],
+      "zero_advantage_fraction": 0.75,
+      "validity": "current",
+      "committed_seq": 29
+    },
+    {
+      "attempt_id": "a-4e616048b8444612a838",
+      "grad_norm": 0.3560529947280884,
+      "loss": -7.450580596923828e-09,
+      "rank_tokens": [
+        16,
+        16
+      ],
+      "reward_mean": 0.09375,
+      "rollout_seconds": 0.03375302813947201,
+      "run_id": "dual-cuda",
+      "schema_version": 2,
+      "step": 2,
+      "step_num": 2,
+      "step_seconds": 0.0792030431330204,
+      "tokens": 32,
+      "tokens_per_second": 404.0248800321529,
+      "update_seconds": 0.030158398672938347,
+      "worker_dropped_events": [
+        0,
+        0
+      ],
+      "zero_advantage_fraction": 0.5,
+      "validity": "current",
+      "committed_seq": 47
+    },
+    {
+      "attempt_id": "a-4e616048b8444612a838",
+      "grad_norm": 0.6085823774337769,
+      "loss": -1.1175870895385742e-08,
+      "rank_tokens": [
+        16,
+        16
+      ],
+      "reward_mean": 0.21875,
+      "rollout_seconds": 0.03223329037427902,
+      "run_id": "dual-cuda",
+      "schema_version": 2,
+      "step": 3,
+      "step_num": 3,
+      "step_seconds": 0.07546383887529373,
+      "tokens": 32,
+      "tokens_per_second": 424.0441577969677,
+      "update_seconds": 0.029300985857844353,
+      "worker_dropped_events": [
+        0,
+        0
+      ],
+      "zero_advantage_fraction": 0.0,
+      "validity": "current",
+      "committed_seq": 65
+    },
+    {
+      "attempt_id": "a-4e616048b8444612a838",
+      "grad_norm": 0.3926240801811218,
+      "loss": -7.450580596923828e-09,
+      "rank_tokens": [
+        16,
+        16
+      ],
+      "reward_mean": 0.09375,
+      "rollout_seconds": 0.0324427243322134,
+      "run_id": "dual-cuda",
+      "schema_version": 2,
+      "step": 4,
+      "step_num": 4,
+      "step_seconds": 0.08080452308058739,
+      "tokens": 32,
+      "tokens_per_second": 396.0174354112082,
+      "update_seconds": 0.03654029592871666,
+      "worker_dropped_events": [
+        0,
+        0
+      ],
+      "zero_advantage_fraction": 0.5,
+      "validity": "current",
+      "committed_seq": 83
+    },
+    {
+      "attempt_id": "a-4e616048b8444612a838",
+      "grad_norm": 0.39930209517478943,
+      "loss": -7.450580596923828e-09,
+      "rank_tokens": [
+        16,
+        16
+      ],
+      "reward_mean": 0.125,
+      "rollout_seconds": 0.03931094706058502,
+      "run_id": "dual-cuda",
+      "schema_version": 2,
+      "step": 5,
+      "step_num": 5,
+      "step_seconds": 0.08505997247993946,
+      "tokens": 32,
+      "tokens_per_second": 376.205153458601,
+      "update_seconds": 0.030163954943418503,
+      "worker_dropped_events": [
+        0,
+        0
+      ],
+      "zero_advantage_fraction": 0.25,
+      "validity": "current",
+      "committed_seq": 101
+    },
+    {
+      "attempt_id": "a-4e616048b8444612a838",
+      "grad_norm": 0.4585428237915039,
+      "loss": -7.450580596923828e-09,
+      "rank_tokens": [
+        16,
+        16
+      ],
+      "reward_mean": 0.125,
+      "rollout_seconds": 0.02827899344265461,
+      "run_id": "dual-cuda",
+      "schema_version": 2,
+      "step": 6,
+      "step_num": 6,
+      "step_seconds": 0.072419922798872,
+      "tokens": 32,
+      "tokens_per_second": 441.8673586393057,
+      "update_seconds": 0.03134722448885441,
+      "worker_dropped_events": [
+        0,
+        0
+      ],
+      "zero_advantage_fraction": 0.25,
+      "validity": "current",
+      "committed_seq": 126
+    },
+    {
+      "attempt_id": "a-4e616048b8444612a838",
+      "grad_norm": 0.3644905388355255,
+      "loss": 0.0,
+      "rank_tokens": [
+        16,
+        16
+      ],
+      "reward_mean": 0.0625,
+      "rollout_seconds": 0.03347086347639561,
+      "run_id": "dual-cuda",
+      "schema_version": 2,
+      "step": 7,
+      "step_num": 7,
+      "step_seconds": 0.0804459098726511,
+      "tokens": 32,
+      "tokens_per_second": 397.78280897881825,
+      "update_seconds": 0.03536594100296497,
+      "worker_dropped_events": [
+        0,
+        0
+      ],
+      "zero_advantage_fraction": 0.5,
+      "validity": "current",
+      "committed_seq": 144
+    },
+    {
+      "attempt_id": "a-4e616048b8444612a838",
+      "grad_norm": 0.3747352361679077,
+      "loss": -1.4901161193847656e-08,
+      "rank_tokens": [
+        16,
+        16
+      ],
+      "reward_mean": 0.125,
+      "rollout_seconds": 0.03083711862564087,
+      "run_id": "dual-cuda",
+      "schema_version": 2,
+      "step": 8,
+      "step_num": 8,
+      "step_seconds": 0.0760278757661581,
+      "tokens": 32,
+      "tokens_per_second": 420.89825182573355,
+      "update_seconds": 0.03484492935240269,
+      "worker_dropped_events": [
+        0,
+        0
+      ],
+      "zero_advantage_fraction": 0.5,
+      "validity": "current",
+      "committed_seq": 162
+    },
+    {
+      "attempt_id": "a-4e616048b8444612a838",
+      "grad_norm": 0.23791612684726715,
+      "loss": -7.450580596923828e-09,
+      "rank_tokens": [
+        16,
+        16
+      ],
+      "reward_mean": 0.0625,
+      "rollout_seconds": 0.027986539527773857,
+      "run_id": "dual-cuda",
+      "schema_version": 2,
+      "step": 9,
+      "step_num": 9,
+      "step_seconds": 0.06066887266933918,
+      "tokens": 32,
+      "tokens_per_second": 527.4533478544781,
+      "update_seconds": 0.023994605988264084,
+      "worker_dropped_events": [
+        0,
+        0
+      ],
+      "zero_advantage_fraction": 0.75,
+      "validity": "current",
+      "committed_seq": 180
+    },
+    {
+      "attempt_id": "a-4e616048b8444612a838",
+      "grad_norm": 0.41956621408462524,
+      "loss": 0.0,
+      "rank_tokens": [
+        16,
+        16
+      ],
+      "reward_mean": 0.09375,
+      "rollout_seconds": 0.02639639936387539,
+      "run_id": "dual-cuda",
+      "schema_version": 2,
+      "step": 10,
+      "step_num": 10,
+      "step_seconds": 0.06655538827180862,
+      "tokens": 32,
+      "tokens_per_second": 480.8025440301501,
+      "update_seconds": 0.031460557132959366,
+      "worker_dropped_events": [
+        0,
+        0
+      ],
+      "zero_advantage_fraction": 0.25,
+      "validity": "current",
+      "committed_seq": 198
+    }
+  ],
+  "commits": [
+    {
+      "acknowledgements": [
+        {
+          "candidate_version": 1,
+          "error": null,
+          "rank": 0,
+          "success": true,
+          "token": {
+            "attempt_id": "a-4e616048b8444612a838",
+            "policy_version": 0,
+            "request_id": "update-0cdcc6515ff941ba966aacd197ba35eb",
+            "run_id": "dual-cuda",
+            "step_num": 1
+          }
+        },
+        {
+          "candidate_version": 1,
+          "error": null,
+          "rank": 1,
+          "success": true,
+          "token": {
+            "attempt_id": "a-4e616048b8444612a838",
+            "policy_version": 0,
+            "request_id": "update-0cdcc6515ff941ba966aacd197ba35eb",
+            "run_id": "dual-cuda",
+            "step_num": 1
+          }
+        }
+      ],
+      "committed_version": 1,
+      "event": "step_committed",
+      "schema_version": 2,
+      "token": {
+        "attempt_id": "a-4e616048b8444612a838",
+        "policy_version": 0,
+        "request_id": "update-0cdcc6515ff941ba966aacd197ba35eb",
+        "run_id": "dual-cuda",
+        "step_num": 1
+      },
+      "world_size": 2
+    },
+    {
+      "acknowledgements": [
+        {
+          "candidate_version": 2,
+          "error": null,
+          "rank": 0,
+          "success": true,
+          "token": {
+            "attempt_id": "a-4e616048b8444612a838",
+            "policy_version": 1,
+            "request_id": "update-9863a7ddf1ac4f7480755ae12294054c",
+            "run_id": "dual-cuda",
+            "step_num": 2
+          }
+        },
+        {
+          "candidate_version": 2,
+          "error": null,
+          "rank": 1,
+          "success": true,
+          "token": {
+            "attempt_id": "a-4e616048b8444612a838",
+            "policy_version": 1,
+            "request_id": "update-9863a7ddf1ac4f7480755ae12294054c",
+            "run_id": "dual-cuda",
+            "step_num": 2
+          }
+        }
+      ],
+      "committed_version": 2,
+      "event": "step_committed",
+      "schema_version": 2,
+      "token": {
+        "attempt_id": "a-4e616048b8444612a838",
+        "policy_version": 1,
+        "request_id": "update-9863a7ddf1ac4f7480755ae12294054c",
+        "run_id": "dual-cuda",
+        "step_num": 2
+      },
+      "world_size": 2
+    },
+    {
+      "acknowledgements": [
+        {
+          "candidate_version": 3,
+          "error": null,
+          "rank": 0,
+          "success": true,
+          "token": {
+            "attempt_id": "a-4e616048b8444612a838",
+            "policy_version": 2,
+            "request_id": "update-cb860979092d42b69bfa985717af6501",
+            "run_id": "dual-cuda",
+            "step_num": 3
+          }
+        },
+        {
+          "candidate_version": 3,
+          "error": null,
+          "rank": 1,
+          "success": true,
+          "token": {
+            "attempt_id": "a-4e616048b8444612a838",
+            "policy_version": 2,
+            "request_id": "update-cb860979092d42b69bfa985717af6501",
+            "run_id": "dual-cuda",
+            "step_num": 3
+          }
+        }
+      ],
+      "committed_version": 3,
+      "event": "step_committed",
+      "schema_version": 2,
+      "token": {
+        "attempt_id": "a-4e616048b8444612a838",
+        "policy_version": 2,
+        "request_id": "update-cb860979092d42b69bfa985717af6501",
+        "run_id": "dual-cuda",
+        "step_num": 3
+      },
+      "world_size": 2
+    },
+    {
+      "acknowledgements": [
+        {
+          "candidate_version": 4,
+          "error": null,
+          "rank": 0,
+          "success": true,
+          "token": {
+            "attempt_id": "a-4e616048b8444612a838",
+            "policy_version": 3,
+            "request_id": "update-06ec32257ec848be97c27012a89d4d93",
+            "run_id": "dual-cuda",
+            "step_num": 4
+          }
+        },
+        {
+          "candidate_version": 4,
+          "error": null,
+          "rank": 1,
+          "success": true,
+          "token": {
+            "attempt_id": "a-4e616048b8444612a838",
+            "policy_version": 3,
+            "request_id": "update-06ec32257ec848be97c27012a89d4d93",
+            "run_id": "dual-cuda",
+            "step_num": 4
+          }
+        }
+      ],
+      "committed_version": 4,
+      "event": "step_committed",
+      "schema_version": 2,
+      "token": {
+        "attempt_id": "a-4e616048b8444612a838",
+        "policy_version": 3,
+        "request_id": "update-06ec32257ec848be97c27012a89d4d93",
+        "run_id": "dual-cuda",
+        "step_num": 4
+      },
+      "world_size": 2
+    },
+    {
+      "acknowledgements": [
+        {
+          "candidate_version": 5,
+          "error": null,
+          "rank": 0,
+          "success": true,
+          "token": {
+            "attempt_id": "a-4e616048b8444612a838",
+            "policy_version": 4,
+            "request_id": "update-4273b06f9ae94be9b81aee6ebd6bc388",
+            "run_id": "dual-cuda",
+            "step_num": 5
+          }
+        },
+        {
+          "candidate_version": 5,
+          "error": null,
+          "rank": 1,
+          "success": true,
+          "token": {
+            "attempt_id": "a-4e616048b8444612a838",
+            "policy_version": 4,
+            "request_id": "update-4273b06f9ae94be9b81aee6ebd6bc388",
+            "run_id": "dual-cuda",
+            "step_num": 5
+          }
+        }
+      ],
+      "committed_version": 5,
+      "event": "step_committed",
+      "schema_version": 2,
+      "token": {
+        "attempt_id": "a-4e616048b8444612a838",
+        "policy_version": 4,
+        "request_id": "update-4273b06f9ae94be9b81aee6ebd6bc388",
+        "run_id": "dual-cuda",
+        "step_num": 5
+      },
+      "world_size": 2
+    },
+    {
+      "acknowledgements": [
+        {
+          "candidate_version": 6,
+          "error": null,
+          "rank": 0,
+          "success": true,
+          "token": {
+            "attempt_id": "a-4e616048b8444612a838",
+            "policy_version": 5,
+            "request_id": "update-4a14e7cc8e1e4e19a0d79c26c29e2e31",
+            "run_id": "dual-cuda",
+            "step_num": 6
+          }
+        },
+        {
+          "candidate_version": 6,
+          "error": null,
+          "rank": 1,
+          "success": true,
+          "token": {
+            "attempt_id": "a-4e616048b8444612a838",
+            "policy_version": 5,
+            "request_id": "update-4a14e7cc8e1e4e19a0d79c26c29e2e31",
+            "run_id": "dual-cuda",
+            "step_num": 6
+          }
+        }
+      ],
+      "committed_version": 6,
+      "event": "step_committed",
+      "schema_version": 2,
+      "token": {
+        "attempt_id": "a-4e616048b8444612a838",
+        "policy_version": 5,
+        "request_id": "update-4a14e7cc8e1e4e19a0d79c26c29e2e31",
+        "run_id": "dual-cuda",
+        "step_num": 6
+      },
+      "world_size": 2
+    },
+    {
+      "acknowledgements": [
+        {
+          "candidate_version": 7,
+          "error": null,
+          "rank": 0,
+          "success": true,
+          "token": {
+            "attempt_id": "a-4e616048b8444612a838",
+            "policy_version": 6,
+            "request_id": "update-52330831da04482bbf179cc3526f6158",
+            "run_id": "dual-cuda",
+            "step_num": 7
+          }
+        },
+        {
+          "candidate_version": 7,
+          "error": null,
+          "rank": 1,
+          "success": true,
+          "token": {
+            "attempt_id": "a-4e616048b8444612a838",
+            "policy_version": 6,
+            "request_id": "update-52330831da04482bbf179cc3526f6158",
+            "run_id": "dual-cuda",
+            "step_num": 7
+          }
+        }
+      ],
+      "committed_version": 7,
+      "event": "step_committed",
+      "schema_version": 2,
+      "token": {
+        "attempt_id": "a-4e616048b8444612a838",
+        "policy_version": 6,
+        "request_id": "update-52330831da04482bbf179cc3526f6158",
+        "run_id": "dual-cuda",
+        "step_num": 7
+      },
+      "world_size": 2
+    },
+    {
+      "acknowledgements": [
+        {
+          "candidate_version": 8,
+          "error": null,
+          "rank": 0,
+          "success": true,
+          "token": {
+            "attempt_id": "a-4e616048b8444612a838",
+            "policy_version": 7,
+            "request_id": "update-bf98c9ebce6a4ddba6b228252a463fc3",
+            "run_id": "dual-cuda",
+            "step_num": 8
+          }
+        },
+        {
+          "candidate_version": 8,
+          "error": null,
+          "rank": 1,
+          "success": true,
+          "token": {
+            "attempt_id": "a-4e616048b8444612a838",
+            "policy_version": 7,
+            "request_id": "update-bf98c9ebce6a4ddba6b228252a463fc3",
+            "run_id": "dual-cuda",
+            "step_num": 8
+          }
+        }
+      ],
+      "committed_version": 8,
+      "event": "step_committed",
+      "schema_version": 2,
+      "token": {
+        "attempt_id": "a-4e616048b8444612a838",
+        "policy_version": 7,
+        "request_id": "update-bf98c9ebce6a4ddba6b228252a463fc3",
+        "run_id": "dual-cuda",
+        "step_num": 8
+      },
+      "world_size": 2
+    },
+    {
+      "acknowledgements": [
+        {
+          "candidate_version": 9,
+          "error": null,
+          "rank": 0,
+          "success": true,
+          "token": {
+            "attempt_id": "a-4e616048b8444612a838",
+            "policy_version": 8,
+            "request_id": "update-f90b536c808645058ef940d236f75aa6",
+            "run_id": "dual-cuda",
+            "step_num": 9
+          }
+        },
+        {
+          "candidate_version": 9,
+          "error": null,
+          "rank": 1,
+          "success": true,
+          "token": {
+            "attempt_id": "a-4e616048b8444612a838",
+            "policy_version": 8,
+            "request_id": "update-f90b536c808645058ef940d236f75aa6",
+            "run_id": "dual-cuda",
+            "step_num": 9
+          }
+        }
+      ],
+      "committed_version": 9,
+      "event": "step_committed",
+      "schema_version": 2,
+      "token": {
+        "attempt_id": "a-4e616048b8444612a838",
+        "policy_version": 8,
+        "request_id": "update-f90b536c808645058ef940d236f75aa6",
+        "run_id": "dual-cuda",
+        "step_num": 9
+      },
+      "world_size": 2
+    },
+    {
+      "acknowledgements": [
+        {
+          "candidate_version": 10,
+          "error": null,
+          "rank": 0,
+          "success": true,
+          "token": {
+            "attempt_id": "a-4e616048b8444612a838",
+            "policy_version": 9,
+            "request_id": "update-f806a75d9d794e8a92745e0e0c2d3d75",
+            "run_id": "dual-cuda",
+            "step_num": 10
+          }
+        },
+        {
+          "candidate_version": 10,
+          "error": null,
+          "rank": 1,
+          "success": true,
+          "token": {
+            "attempt_id": "a-4e616048b8444612a838",
+            "policy_version": 9,
+            "request_id": "update-f806a75d9d794e8a92745e0e0c2d3d75",
+            "run_id": "dual-cuda",
+            "step_num": 10
+          }
+        }
+      ],
+      "committed_version": 10,
+      "event": "step_committed",
+      "schema_version": 2,
+      "token": {
+        "attempt_id": "a-4e616048b8444612a838",
+        "policy_version": 9,
+        "request_id": "update-f806a75d9d794e8a92745e0e0c2d3d75",
+        "run_id": "dual-cuda",
+        "step_num": 10
+      },
+      "world_size": 2
+    }
+  ],
+  "cleanup": "succeeded",
+  "comparisons": [
+    {
+      "seed": 17,
+      "tokens": [
+        5,
+        9
+      ],
+      "maximum_absolute_error": {
+        "loss": 7.450580596923828e-09,
+        "grad": 1.862645149230957e-08,
+        "param": 1.4901161193847656e-08,
+        "adam": 1.862645149230957e-09
+      },
+      "passed": true
+    },
+    {
+      "seed": 17,
+      "tokens": [
+        0,
+        9
+      ],
+      "maximum_absolute_error": {
+        "loss": 0.0,
+        "grad": 2.9802322387695312e-08,
+        "param": 1.4901161193847656e-08,
+        "adam": 3.026798367500305e-09
+      },
+      "passed": true
+    },
+    {
+      "seed": 42,
+      "tokens": [
+        5,
+        9
+      ],
+      "maximum_absolute_error": {
+        "loss": 7.450580596923828e-09,
+        "grad": 1.955777406692505e-08,
+        "param": 7.450580596923828e-09,
+        "adam": 1.979060471057892e-09
+      },
+      "passed": true
+    },
+    {
+      "seed": 42,
+      "tokens": [
+        0,
+        9
+      ],
+      "maximum_absolute_error": {
+        "loss": 0.0,
+        "grad": 3.725290298461914e-08,
+        "param": 1.4901161193847656e-08,
+        "adam": 3.725290298461914e-09
+      },
+      "passed": true
+    }
+  ],
+  "distinct_gpu_count": 2,
+  "original_sha256": "9c5fbe8d81d8d41feafa6f4ffab3cfb2977317ca93f98b5e2bed9e30566a1433"
+}
